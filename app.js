@@ -1,7 +1,18 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY } from "./config.js";
-import { T, getLang, setLang, applyDir, errText, errCodes, LANGS } from "./i18n.js";
+import { T, getLang, setLang, applyDir, errText, errCodes, LANGS, setGenders, gtx, READY_NOTES } from "./i18n.js";
 applyDir();
+
+// 🎨 ألوان التطبيق حسب جنس المستخدم (تُحفظ لتظهر فوراً عند الفتح)
+function applyTheme(g) {
+  const v = g === "m" || g === "f" ? g : "";
+  document.documentElement.dataset.theme = v;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = v === "m" ? "#060a12" : v === "f" ? "#12060f" : "#0e0709";
+  try { localStorage.setItem("ht_theme", v); } catch {}
+}
+try { applyTheme(localStorage.getItem("ht_theme")); } catch {}
+const gOf = (u) => (u === state?.me?.username ? state.me.gender : state?.couple?.partner_gender);
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
@@ -33,6 +44,7 @@ const P = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   user: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.38 18.7 4 21M17.64 18.67 20 21"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -105,6 +117,8 @@ async function route() {
     state = await rpc("my_state");
     // لغة الحساب هي المرجع (تتبع المستخدم على كل أجهزته)
     if (state.me?.lang && state.me.lang !== getLang()) { setLang(state.me.lang); updateSplashText(); }
+    setGenders(state.me?.gender, state.couple?.partner_gender);
+    applyTheme(state.me?.gender);
   } catch (e) {
     toast(errMsg(e));
     return renderAuth();
@@ -138,11 +152,16 @@ function renderAuth(mode = "login") {
         <input id="p" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" dir="ltr" required minlength="${mode === "signup" ? 8 : 6}">
         ${mode === "signup" ? `<div class="muted" style="margin-top:4px">${T("passwordHint")}</div>` : ""}
       </div>
+      ${mode === "signup" ? `<div class="field"><label class="label">${T("gender")}</label>${genderPicker(null)}</div>` : ""}
       <button id="go">${mode === "signup" ? T("createAccount") : T("enter")}</button>
+      ${mode === "login" ? `<button type="button" class="text" id="forgot" style="margin-top:10px">${T("forgot")}</button>` : ""}
     </form>`;
 
   app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => renderAuth(b.dataset.m)));
   bindLangPicker(() => renderAuth(mode));
+  if ($("#forgot")) $("#forgot").onclick = renderReset;
+  let chosenG = null;
+  bindGenderPicker((g) => { chosenG = g; setGenders(g, null); applyTheme(g); });
 
   $("#authForm").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -150,6 +169,7 @@ function renderAuth(mode = "login") {
     const password = $("#p").value;
     const btn = $("#go");
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return toast(T("badUsername"));
+    if (mode === "signup" && !chosenG) return toast(T("genderAsk"));
     busy(btn, true);
     try {
       const email = `${username}@${EMAIL_DOMAIN}`;
@@ -164,12 +184,78 @@ function renderAuth(mode = "login") {
           if (e2) throw uerr(T("disableConfirm"));
         }
         try { await rpc("set_lang", { l: getLang() }); } catch {}
+        try { await rpc("set_gender", { g: chosenG }); } catch {}
         toast(T("welcome"));
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
       route();
+    } catch (e) {
+      toast(errMsg(e));
+      busy(btn, false);
+    }
+  };
+}
+
+// ---------- الجنس ----------
+function genderPicker(cur) {
+  return `<div class="gender-picker" role="group">
+    <button type="button" data-g="m" class="${cur === "m" ? "on" : ""}">${T("male")}</button>
+    <button type="button" data-g="f" class="${cur === "f" ? "on" : ""}">${T("female")}</button>
+  </div>`;
+}
+function bindGenderPicker(onPick) {
+  app.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
+    app.querySelectorAll("[data-g]").forEach((x) => x.classList.toggle("on", x === b));
+    onPick(b.dataset.g);
+  }));
+}
+async function saveGender(g) {
+  await rpc("set_gender", { g });
+  state.me.gender = g;
+  setGenders(g, state.couple?.partner_gender);
+  applyTheme(g);
+}
+
+// ---------- 🔑 نسيت كلمة السر ----------
+function renderReset() {
+  app.innerHTML = `
+    ${langPicker()}
+    <div class="auth-hero fade-in"><img src="icon-192.png" alt=""><h1>${T("resetTitle")}</h1></div>
+    <form class="card fade-in" id="resetForm">
+      <p class="muted" style="margin-top:0">${T("resetIntro")}</p>
+      <div class="field"><label class="label">${T("yourUsernameLbl")}</label>
+        <input id="ru" autocomplete="username" autocapitalize="none" dir="ltr" placeholder="hamoud" required></div>
+      <div class="field"><label class="label">${T("partnerPass")}</label>
+        <input id="rpp" type="password" autocomplete="off" dir="ltr" required></div>
+      <div class="field"><label class="label">${T("newPass")}</label>
+        <input id="rnp" type="password" autocomplete="new-password" dir="ltr" required minlength="8">
+        <div class="muted" style="margin-top:4px">${T("passwordHint")}</div></div>
+      <button id="rgo">${T("resetBtn")}</button>
+      <button type="button" class="text" id="rback" style="margin-top:10px">${T("back")}</button>
+    </form>`;
+  bindLangPicker(renderReset);
+  $("#rback").onclick = () => renderAuth("login");
+  $("#resetForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = $("#rgo");
+    const username = $("#ru").value.trim().toLowerCase().replace(/^@/, "");
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return toast(T("badUsername"));
+    busy(btn, true);
+    try {
+      const { data, error } = await sb.functions.invoke("clever-task", {
+        body: { action: "reset", username, partner_password: $("#rpp").value, new_password: $("#rnp").value },
+      });
+      if (error) {
+        let body = {};
+        try { body = await error.context.json(); } catch {}
+        throw new Error(body.error || error.message);
+      }
+      if (!data?.ok) throw new Error("SERVER");
+      toast(T("resetDone"));
+      renderAuth("login");
+      $("#u").value = username;
     } catch (e) {
       toast(errMsg(e));
       busy(btn, false);
@@ -288,124 +374,122 @@ function renderMain() {
     <div id="view"><div class="spinner"></div></div>
     <nav class="bottom">
       <button data-t="today" class="${tab === "today" ? "on" : ""}">${icon("sun")}${T("navToday")}</button>
+      <button data-t="comfort" class="${tab === "comfort" ? "on" : ""}">${icon("mail")}${T("navComfort")}</button>
       <button data-t="archive" class="${tab === "archive" ? "on" : ""}">${icon("book")}${T("navArchive")}</button>
       <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${icon("sliders")}${T("navSettings")}</button>
     </nav>`;
-  app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderMain(); }));
-  ({ today: viewToday, archive: viewArchive, settings: viewSettings })[tab]();
+  app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; comfortPick = null; renderMain(); }));
+  ({ today: viewToday, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
 }
 
-function subBadge(sub) {
+function subBadge(sub, mine = true) {
   if (!sub) return `<span class="badge wait">${icon("clock")} ${T("notDone")}</span>`;
   if (sub.status === "approved") return `<span class="badge ok">${icon("check")} ${T("approved")}</span>`;
-  if (sub.status === "partner_approved") return `<span class="badge ok">${heartIc} ${T("partnerApproved")}</span>`;
+  if (sub.status === "partner_approved") return `<span class="badge ok">${heartIc} ${mine ? T("partnerApproved") : T("youApproved")}</span>`;
   return `<span class="badge bad">${icon("x")} ${T("refused")}</span>`;
 }
 
-async function viewToday() {
-  const view = document.getElementById("view");
-  let t;
-  try { t = await rpc("today_state"); if (t) t._loadedAt = Date.now(); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
-  if (!t) return route();
-  const partner = esc(state.couple.partner_username);
-  const myDone = t.my_sub && t.my_sub.status !== "rejected";
-  const prizeHtml = prizeCard(t, partner);
+function genderCard() {
+  if (state.me.gender) return "";
+  return `<div class="card fade-in gender-ask">
+    <span class="label">${icon("user")} ${T("genderTitle")}</span>
+    <p class="muted" style="margin-top:0">${T("genderAsk")}</p>
+    ${genderPicker(null)}
+  </div>`;
+}
+function bindGenderCard() {
+  if (state.me.gender) return;
+  bindGenderPicker(async (g) => {
+    try { await saveGender(g); toast(T("genderSaved")); renderMain(); } catch (e) { toast(errMsg(e)); }
+  });
+}
 
-  // الخاسر محجوب حتى ينفّذ طلب الفائز
-  if (t.blocked) {
-    view.innerHTML = wakeCard(t, partner) + prizeHtml + `<button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
-    $("#refresh").onclick = viewToday;
-    bindPrize(t);
-    bindWake(t);
-    return;
+// بطاقة جولة واحدة (سؤال + مهمة). n = 1 أو 2
+function roundHtml(r, partner) {
+  const n = r.slot;
+  const head = `<div class="round-head fade-in"><span>${n === 1 ? "☀️" : "🌙"}</span>${T(n === 1 ? "round1" : "round2")}</div>`;
+  if (!r.open) {
+    return head + `<div class="card fade-in round-locked">${icon("lock", "lg")}
+      <div><b>${T("round2Locked")}</b><p class="muted" style="margin:4px 0 0">${T("round2Hint")}</p></div></div>`;
   }
-
-  view.innerHTML = wakeCard(t, partner) + prizeHtml + `
-    <div class="stats fade-in">
-      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>${T("streak")}</span></div></div>
-      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>${T("daysTogether")}</span></div></div>
-    </div>
-
+  const myDone = r.my_sub && r.my_sub.status !== "rejected";
+  return head + `
     <div class="card fade-in">
       <span class="label">${icon("chat")} ${T("question")}</span>
-      <p class="big" style="margin-top:0">${esc(t.question.text)}</p>
-      ${t.my_answer == null ? `
-        <textarea id="ans" placeholder="${T("answerPh")}"></textarea>
-        <button id="sendAns" style="margin-top:12px">${T("sendAnswer")}</button>
-        <p class="muted" style="margin:10px 0 0">${t.partner_answered ? T("partnerAnswered") : T("partnerNotAnswered")}</p>
+      <p class="big" style="margin-top:0">${esc(gtx(r.question.text))}</p>
+      ${r.my_answer == null ? `
+        <textarea id="ans${n}" placeholder="${T("answerPh")}"></textarea>
+        <button id="sendAns${n}" style="margin-top:12px">${T("sendAnswer")}</button>
+        <p class="muted" style="margin:10px 0 0">${r.partner_answered ? T("partnerAnswered") : T("partnerNotAnswered")}</p>
       ` : `
         <div class="reveal">
-          <div class="bubble me"><small>${T("me")}</small>${esc(t.my_answer)}</div>
-          ${t.partner_answer != null
-            ? `<div class="bubble them"><small dir="ltr">@${partner}</small>${esc(t.partner_answer)}</div>`
+          <div class="bubble me"><small>${T("me")}</small>${esc(r.my_answer)}</div>
+          ${r.partner_answer != null
+            ? `<div class="bubble them"><small dir="ltr">@${partner}</small>${esc(r.partner_answer)}</div>`
             : `<div class="bubble them"><small dir="ltr">@${partner}</small><span class="locked">${icon("lock")} ${T("partnerLocked")}</span></div>`}
         </div>`}
     </div>
 
     <div class="card fade-in">
       <span class="label">${icon("check")} ${T("yourTask")}</span>
-      <p class="big" style="margin-top:0">${esc(t.task.text)}</p>
-      <div class="hint">${icon("info")}<span>${T("kind_" + t.task.kind)}${t.task.kind === "voice" && t.task.min_seconds > 2 ? T("minDuration", { n: t.task.min_seconds }) : ""}
+      <p class="big" style="margin-top:0">${esc(gtx(r.task.text))}</p>
+      <div class="hint">${icon("info")}<span>${T("kind_" + r.task.kind)}${r.task.kind === "voice" && r.task.min_seconds > 2 ? T("minDuration", { n: r.task.min_seconds }) : ""}
         ${T("screenshotHint")}</span></div>
 
-      <div class="status-line"><span>${T("me")}</span>${subBadge(t.my_sub)}</div>
-      ${t.my_sub?.reason ? `<div class="reason">${esc(t.my_sub.reason)}</div>` : ""}
+      <div class="status-line"><span>${T("me")}</span>${subBadge(r.my_sub)}</div>
+      ${r.my_sub?.reason ? `<div class="reason">${esc(r.my_sub.reason)}</div>` : ""}
 
       ${!myDone ? `
         <label class="upload">
-          <input type="file" id="shot" accept="image/*">
+          <input type="file" id="shot${n}" accept="image/*">
           <span class="upload-zone">${icon("camera", "lg")} ${T("chooseShot")}</span>
         </label>
-        <img id="prev" class="preview" hidden alt="">
-        <button id="verify" hidden>${T("verify")}</button>
+        <img id="prev${n}" class="preview" hidden alt="">
+        <button id="verify${n}" hidden>${T("verify")}</button>
       ` : ""}
 
       <hr class="divider">
-      <div class="status-line"><span dir="ltr">@${partner}</span>${subBadge(t.partner_sub)}</div>
-      ${t.partner_task?.text
-        ? `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small>${esc(t.partner_task.text)}</div>`
+      <div class="status-line"><span dir="ltr">@${partner}</span>${subBadge(r.partner_sub, false)}</div>
+      ${r.partner_task?.text
+        ? `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small>${esc(gtx(r.partner_task.text, state.couple.partner_gender, state.me.gender))}</div>`
         : `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small><span class="locked">${icon("lock")} ${T("partnerTaskLocked")}</span></div>`}
-      ${t.partner_sub?.reason ? `<div class="reason">${esc(t.partner_sub.reason)}</div>` : ""}
-      ${t.partner_sub?.status === "rejected" ? `
+      ${r.partner_sub?.reason ? `<div class="reason">${esc(r.partner_sub.reason)}</div>` : ""}
+      ${r.partner_sub?.status === "rejected" ? `
         <p class="muted">${T("aiRejectedPartner")}</p>
-        <button id="pApprove">${heartIc} ${T("iAccept")}</button>` : ""}
-    </div>
+        <button id="pApprove${n}">${heartIc} ${T("iAccept")}</button>` : ""}
+    </div>`;
+}
 
-    ${weekCard(t, partner)}
-
-    <button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
-
-  $("#refresh").onclick = viewToday;
-  bindPrize(t);
-  bindWake(t);
-
-  const sendAns = $("#sendAns");
+function bindRound(r) {
+  const n = r.slot;
+  if (!r.open) return;
+  const sendAns = $("#sendAns" + n);
   if (sendAns) sendAns.onclick = async () => {
     busy(sendAns, true);
-    try { await rpc("submit_answer", { body: $("#ans").value }); viewToday(); }
+    try { await rpc("submit_answer", { body: $("#ans" + n).value, slot: n }); viewToday(); }
     catch (e) { toast(errMsg(e)); busy(sendAns, false); }
   };
 
-  const shot = $("#shot");
+  const shot = $("#shot" + n);
   let imageB64 = null;
   if (shot) shot.onchange = async () => {
     const f = shot.files[0];
     if (!f) return;
     try {
       imageB64 = await compress(f);
-      const prev = $("#prev");
+      const prev = $("#prev" + n);
       prev.src = "data:image/jpeg;base64," + imageB64;
       prev.hidden = false;
-      $("#verify").hidden = false;
+      $("#verify" + n).hidden = false;
     } catch { toast(T("imgError")); }
   };
 
-  const verify = $("#verify");
+  const verify = $("#verify" + n);
   if (verify) verify.onclick = async () => {
     if (!imageB64) return toast(errText("NO_IMAGE"));
     busy(verify, true, T("verifying"));
     try {
-      const { data, error } = await sb.functions.invoke("clever-task", { body: { image: imageB64, mime: "image/jpeg" } });
+      const { data, error } = await sb.functions.invoke("clever-task", { body: { image: imageB64, mime: "image/jpeg", slot: n } });
       if (error) {
         let body = {};
         try { body = await error.context.json(); } catch {}
@@ -416,12 +500,79 @@ async function viewToday() {
     } catch (e) { toast(errMsg(e)); busy(verify, false); }
   };
 
-  const pApprove = $("#pApprove");
+  const pApprove = $("#pApprove" + n);
   if (pApprove) pApprove.onclick = async () => {
     busy(pApprove, true);
-    try { await rpc("partner_approve", { sid: t.partner_sub.id }); toast(T("youAccepted")); viewToday(); }
+    try { await rpc("partner_approve", { sid: r.partner_sub.id }); toast(T("youAccepted")); viewToday(); }
     catch (e) { toast(errMsg(e)); busy(pApprove, false); }
   };
+}
+
+// 🔔 دعوة لتفعيل الإشعارات (تظهر فقط إذا لم تُفعَّل بعد)
+function notifCard() {
+  if (!("Notification" in window) || Notification.permission !== "default") return "";
+  return `<div class="card fade-in notice notif-ask">${icon("bell")}
+    <div style="flex:1"><b>${T("notifTitle")}</b><p class="muted" style="margin:4px 0 10px">${T("notifBody")}</p>
+    <button id="notifBtn" class="small">${T("pushEnable")}</button></div></div>`;
+}
+function bindNotifCard() {
+  const b = $("#notifBtn");
+  if (b) b.onclick = async () => {
+    busy(b, true);
+    try { await enablePush(); toast(T("pushEnabled")); viewToday(); }
+    catch (e) { toast(errMsg(e)); busy(b, false); }
+  };
+}
+
+// يمسح العدد الأحمر على الأيقونة عند فتح التطبيق
+function clearBadge() {
+  rpc("mark_read").catch(() => {});
+  try { navigator.clearAppBadge?.(); } catch {}
+}
+
+async function viewToday() {
+  const view = document.getElementById("view");
+  let t;
+  try { t = await rpc("today_state"); if (t) t._loadedAt = Date.now(); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
+  if (!t) return route();
+  clearBadge();
+  // الشريك قد يغيّر جنسه في أي وقت
+  if (t.partner_gender !== state.couple.partner_gender || t.gender !== state.me.gender) {
+    state.couple.partner_gender = t.partner_gender; state.me.gender = t.gender;
+    setGenders(t.gender, t.partner_gender); applyTheme(t.gender);
+  }
+  const partner = esc(state.couple.partner_username);
+  const prizeHtml = prizeCard(t, partner);
+
+  // الخاسر محجوب حتى ينفّذ طلب الفائز
+  if (t.blocked) {
+    view.innerHTML = genderCard() + wakeCard(t, partner) + prizeHtml + `<button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
+    $("#refresh").onclick = viewToday;
+    bindPrize(t);
+    bindWake(t);
+    bindGenderCard();
+    return;
+  }
+
+  // بعد 22:00 تظهر الجولة الثانية أولاً
+  const rounds = [...t.rounds];
+  if (rounds[1].open) rounds.reverse();
+
+  view.innerHTML = genderCard() + notifCard() + wakeCard(t, partner) + prizeHtml + `
+    <div class="stats fade-in">
+      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>${T("streak")}</span></div></div>
+      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>${T("daysTogether")}</span></div></div>
+    </div>
+    ${rounds.map((r) => roundHtml(r, partner)).join("")}
+    ${weekCard(t, partner)}
+    <button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
+
+  $("#refresh").onclick = viewToday;
+  bindPrize(t);
+  bindWake(t);
+  bindGenderCard();
+  bindNotifCard();
+  t.rounds.forEach(bindRound);
 }
 
 
@@ -566,6 +717,10 @@ function prizeCard(t, partner) {
   const p = t.prize;
   if (!p) return "";
   const bubble = (label, txt) => `<div class="bubble them" style="margin:8px 0"><small>${label}</small>${esc(txt)}</div>`;
+  // الطلب/العقاب موجّه لمن سينفّذه، و«له/لها» تعود على الآخر
+  const meG = state.me.gender, pG = state.couple.partner_gender;
+  const wishTxt = gtx(p.wish || "", p.i_won ? pG : meG, p.i_won ? meG : pG);
+  const punTxt = gtx(p.punishment || "", p.i_lost ? meG : pG, p.i_lost ? pG : meG);
   const winner = esc(p.winner_username || "");
   const loser = esc(p.loser_username || "");
   let wishPart = "";
@@ -575,57 +730,57 @@ function prizeCard(t, partner) {
   if (p.status === "no_winner") {
     wishPart = `<p class="muted" style="margin:0">${T("noWinner")}</p>`;
   } else if (p.status === "fulfilled") {
-    wishPart = `<p class="muted" style="margin:0">${T("wonFulfilled", { w: `<b dir="ltr">@${winner}</b>` })}</p>`;
+    wishPart = `<p class="muted" style="margin:0">${T("wonFulfilled", { w: `<b dir="ltr">@${winner}</b>` }, { p: gOf(p.winner_username) })}</p>`;
   } else if (p.status === "waived") {
-    wishPart = `<p class="muted" style="margin:0">${T("wonWaived", { w: `<b dir="ltr">@${winner}</b>` })}</p>`;
+    wishPart = `<p class="muted" style="margin:0">${T("wonWaived", { w: `<b dir="ltr">@${winner}</b>` }, { p: gOf(p.winner_username) })}</p>`;
   } else if (p.i_won) {
     if (p.status === "awaiting_wish") wishPart = `
       <p class="big" style="margin-top:0">${T("youWon")}</p>
       <p class="muted">${T("chooseWish", { p: `<b dir="ltr">@${partner}</b>` })}</p>
       <div class="options">
         ${(p.wish_options || []).map((o) => `
-          <label class="option"><input type="radio" name="wish" value="${o.id}"><span>${esc(o.text)}</span></label>`).join("")}
+          <label class="option"><input type="radio" name="wish" value="${o.id}"><span>${esc(gtx(o.text, state.couple.partner_gender, state.me.gender))}</span></label>`).join("")}
       </div>
       <button id="sendWish" style="margin-top:12px">${icon("gift")} ${T("sendWish")}</button>
       <button class="text" id="waive" style="margin-top:6px">${T("noWish")}</button>`;
     else if (p.status === "pending") wishPart = `
-      <p class="big" style="margin-top:0">${T("wishSentTitle")}</p>${bubble(T("yourWish"), p.wish)}
+      <p class="big" style="margin-top:0">${T("wishSentTitle")}</p>${bubble(T("yourWish"), wishTxt)}
       <p class="muted" style="margin:0 0 8px">${T("waitingFor", { p: `<b dir="ltr">@${partner}</b>` })}</p>
       <button class="text" id="waive">${T("cancelWish")}</button>`;
     else if (p.status === "claimed") wishPart = `
-      <p class="big" style="margin-top:0">${T("didPartnerDo", { p: `<span dir="ltr">@${partner}</span>` })}</p>${bubble(T("yourWish"), p.wish)}
+      <p class="big" style="margin-top:0">${T("didPartnerDo", { p: `<span dir="ltr">@${partner}</span>` })}</p>${bubble(T("yourWish"), wishTxt)}
       <div class="row"><button id="yes">${T("yesDone")}</button><button class="ghost" id="no">${T("notYet")}</button></div>`;
   } else {
     if (p.status === "awaiting_wish") wishPart = `
       <p class="big" style="margin-top:0">${T("partnerWon", { w: `<span dir="ltr">@${winner}</span>` })}</p>
       <p class="muted" style="margin:0">${T("wishComing")}</p>`;
     else if (p.status === "pending") wishPart = `
-      <p class="big" style="margin-top:0">${T("partnerWonWish", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), p.wish)}
+      <p class="big" style="margin-top:0">${T("partnerWonWish", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), wishTxt)}
       <div class="hint">${icon("lock")}<span>${T("blockedHint", { w: `<span dir="ltr">@${winner}</span>` })}</span></div>
       <button id="claim">${icon("check")} ${T("iDidIt")}</button>`;
     else if (p.status === "claimed") wishPart = `
-      <p class="big" style="margin-top:0">${T("wishOf", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), p.wish)}
+      <p class="big" style="margin-top:0">${T("wishOf", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), wishTxt)}
       <div class="hint">${icon("clock")}<span>${T("waitConfirm", { w: `<span dir="ltr">@${winner}</span>` })}</span></div>`;
   }
 
   // ---- 😅 عقاب الأقل نقاطاً ----
   if (p.p_status && p.p_status !== "none") {
     if (p.p_status === "done") {
-      punPart = `<p class="muted" style="margin:0">${T("punDone", { l: `<b dir="ltr">@${loser}</b>` })}</p>`;
+      punPart = `<p class="muted" style="margin:0">${T("punDone", { l: `<b dir="ltr">@${loser}</b>` }, { p: gOf(p.loser_username) })}</p>`;
     } else if (p.i_lost) {
       punPart = p.p_status === "pending" ? `
         <p class="big" style="margin-top:0">${T("punTitle")}</p>
         <p class="muted" style="margin:0">${T("punYou")}</p>
-        ${bubble(T("thePun"), p.punishment)}
+        ${bubble(T("thePun"), punTxt)}
         <div class="hint">${icon("lock")}<span>${T("blockedHint", { w: `<span dir="ltr">@${partner}</span>` })}</span></div>
         <button id="pClaim">${icon("check")} ${T("iDidIt")}</button>` : `
-        <p class="big" style="margin-top:0">${T("punTitle")}</p>${bubble(T("thePun"), p.punishment)}
+        <p class="big" style="margin-top:0">${T("punTitle")}</p>${bubble(T("thePun"), punTxt)}
         <div class="hint">${icon("clock")}<span>${T("waitConfirm", { w: `<span dir="ltr">@${partner}</span>` })}</span></div>`;
     } else {
       punPart = p.p_status === "pending" ? `
         <p class="big" style="margin-top:0">${T("punOf", { l: `<span dir="ltr">@${loser}</span>` })}</p>
-        <p class="muted" style="margin:0">${T("punPartner")}</p>${bubble(T("thePun"), p.punishment)}` : `
-        <p class="big" style="margin-top:0">${T("didPun", { l: `<span dir="ltr">@${loser}</span>` })}</p>${bubble(T("thePun"), p.punishment)}
+        <p class="muted" style="margin:0">${T("punPartner")}</p>${bubble(T("thePun"), punTxt)}` : `
+        <p class="big" style="margin-top:0">${T("didPun", { l: `<span dir="ltr">@${loser}</span>` })}</p>${bubble(T("thePun"), punTxt)}
         <div class="row"><button id="pYes">${T("yesPun")}</button><button class="ghost" id="pNo">${T("noPun")}</button></div>`;
     }
   }
@@ -673,6 +828,87 @@ async function compress(file) {
   return c.toDataURL("image/jpeg", 0.85).split(",")[1];
 }
 
+// ---------- 💌 رسائل وقت الحاجة ----------
+const CATS = ["sad", "fight", "miss", "tired"];
+const CAT_ICON = { sad: "🌧️", fight: "🤝", miss: "🥺", tired: "🌙" };
+let comfortPick = null;   // {cat, list, i}
+
+async function viewComfort() {
+  const view = document.getElementById("view");
+  let c;
+  try { c = await rpc("comfort_state"); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
+  const partner = esc(state.couple.partner_username);
+  const opened = c.partner_opened
+    ? `<div class="card fade-in notice">${heartIc}<span>${T("partnerOpened", {
+        p: `<b dir="ltr">@${partner}</b>`, cat: T("catn_" + c.partner_opened.cat),
+        when: c.partner_opened.at.slice(0, 10) === new Date().toISOString().slice(0, 10) ? T("today") : T("recently") })}</span></div>`
+    : "";
+  let reader = "";
+  if (comfortPick) {
+    const n = comfortPick.list[comfortPick.i % comfortPick.list.length];
+    reader = `<div class="card fade-in comfort-read">
+      <span class="label">${CAT_ICON[comfortPick.cat]} ${T("cat_" + comfortPick.cat)}</span>
+      <div class="bubble them comfort-msg"><small>${comfortPick.ready ? T("readyMsg") : T("fromPartner")}</small>${esc(n)}</div>
+      <div class="row" style="margin-top:12px">
+        ${comfortPick.list.length > 1 ? `<button id="cAnother">${T("anotherMsg")}</button>` : ""}
+        <button class="ghost" id="cClose">${T("close")}</button>
+      </div>
+    </div>`;
+  }
+  const mine = c.mine || [];
+  view.innerHTML = `
+    ${opened}
+    <div class="card fade-in">
+      <span class="label">${icon("mail")} ${T("comfortTitle")}</span>
+      <p class="muted" style="margin-top:0">${T("comfortIntro")}</p>
+      <div class="cat-grid">
+        ${CATS.map((k) => `<button class="cat-btn" data-cat="${k}"><span>${CAT_ICON[k]}</span>${T("cat_" + k)}</button>`).join("")}
+      </div>
+    </div>
+    ${reader}
+    <div class="card fade-in">
+      <span class="label">${icon("send")} ${T("writeNotes")}</span>
+      <p class="muted" style="margin-top:0">${T("writeIntro")}</p>
+      <label class="label">${T("whenFor")}</label>
+      <select id="nCat">${CATS.map((k) => `<option value="${k}">${CAT_ICON[k]} ${T("catn_" + k)}</option>`).join("")}</select>
+      <textarea id="nBody" maxlength="1000" placeholder="${T("notePh")}" style="margin-top:10px"></textarea>
+      <button id="nSave" style="margin-top:10px">${T("saveNote")}</button>
+    </div>
+    <div class="card fade-in">
+      <span class="label">${heartIc} ${T("myNotes")}</span>
+      ${mine.length ? mine.map((n) => `
+        <div class="list-item note-item">
+          <span><small class="muted">${CAT_ICON[n.cat]} ${T("catn_" + n.cat)}</small><br>${esc(n.body)}</span>
+          <button class="small ghost" data-del="${n.id}">${T("deleteNote")}</button>
+        </div>`).join("") : `<p class="muted" style="margin:0">${T("noNotes")}</p>`}
+    </div>`;
+
+  app.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => {
+    const cat = b.dataset.cat;
+    const fromP = (c.for_me || []).filter((n) => n.cat === cat).map((n) => n.body);
+    const ready = fromP.length === 0;
+    const list = ready ? READY_NOTES[getLang()][cat].map((x) => gtx(x)) : fromP;
+    comfortPick = { cat, list, ready, i: Math.floor(Math.random() * list.length) };
+    rpc("open_note", { cat }).catch(() => {});
+    viewComfort();
+  }));
+  if ($("#cAnother")) $("#cAnother").onclick = () => { comfortPick.i++; viewComfort(); };
+  if ($("#cClose")) $("#cClose").onclick = () => { comfortPick = null; viewComfort(); };
+  $("#nSave").onclick = async () => {
+    const btn = $("#nSave");
+    busy(btn, true);
+    try {
+      await rpc("add_note", { cat: $("#nCat").value, body: $("#nBody").value });
+      toast(T("noteSaved")); viewComfort();
+    } catch (e) { toast(errMsg(e)); busy(btn, false); }
+  };
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    if (!confirm(T("areYouSure"))) return;
+    try { await rpc("delete_note", { nid: Number(b.dataset.del) }); toast(T("noteDeleted")); viewComfort(); }
+    catch (e) { toast(errMsg(e)); }
+  }));
+}
+
 async function viewArchive() {
   const view = document.getElementById("view");
   let list;
@@ -681,8 +917,8 @@ async function viewArchive() {
   view.innerHTML = list.length
     ? list.map((d) => `
       <div class="card fade-in">
-        <div class="day-title">${new Date(d.day + "T12:00:00").toLocaleDateString(getLang() === "ar" ? "ar-u-nu-latn" : getLang(), { weekday: "long", day: "numeric", month: "long" })}</div>
-        <p class="big" style="margin-top:0">${esc(d.question)}</p>
+        <div class="day-title">${new Date(d.day + "T12:00:00").toLocaleDateString(getLang() === "ar" ? "ar-u-nu-latn" : getLang(), { weekday: "long", day: "numeric", month: "long" })} · ${d.slot === 2 ? "🌙" : "☀️"}</div>
+        <p class="big" style="margin-top:0">${esc(gtx(d.question))}</p>
         <div class="reveal">
           <div class="bubble me"><small>${T("me")}</small>${esc(d.mine)}</div>
           <div class="bubble them"><small dir="ltr">@${partner}</small>${esc(d.theirs)}</div>
@@ -697,6 +933,10 @@ function viewSettings() {
     <div class="card fade-in">
       <span class="label">${icon("globe")} ${T("language")}</span>
       ${langPicker()}
+    </div>
+    <div class="card fade-in">
+      <span class="label">${icon("user")} ${T("gender")}</span>
+      ${genderPicker(state.me.gender)}
     </div>
     <div class="card fade-in">
       <span class="label">${icon("chat")} ${T("whatsapp")}</span>
@@ -724,6 +964,9 @@ function viewSettings() {
     </div>`;
   bindWaForm(async () => { state = await rpc("my_state"); });
   bindLangPicker(() => { tab = "settings"; route(); });
+  bindGenderPicker(async (g) => {
+    try { await saveGender(g); toast(T("genderSaved")); viewSettings(); } catch (e) { toast(errMsg(e)); }
+  });
   $("#logout").onclick = logout;
   const pushBtn = $("#pushBtn");
   pushBtn.onclick = async () => {
@@ -742,6 +985,7 @@ async function logout() {
   await sb.auth.signOut();
   state = null;
   tab = "today";
+  setGenders(null, null);
   renderAuth();
 }
 
@@ -755,6 +999,7 @@ route().finally(() => {
 
 // تحديث عند العودة إلى التطبيق
 document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state?.couple) clearBadge();
   if (document.visibilityState === "visible" && state?.couple && state.me.wa_name && tab === "today" && document.getElementById("view")) viewToday();
 });
 

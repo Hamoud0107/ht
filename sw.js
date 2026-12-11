@@ -1,5 +1,5 @@
 // يحفظ ملفات التطبيق ليفتح بسرعة. طلبات Supabase لا تُحفظ أبداً.
-const CACHE = "ht-v6";
+const CACHE = "ht-v8";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "i18n.js", "config.js", "manifest.json",
   "icon-192.png", "icon-512.png", "icon-180.png"];
 
@@ -25,20 +25,24 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// ⏰ إشعار المنبّه
+// 🔔 الإشعارات + العدد الأحمر على أيقونة التطبيق
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || "☀️ صباح الخير", {
-    body: d.body || "حان وقت الاستيقاظ",
+  const jobs = [self.registration.showNotification(d.title || "H❤️‍🔥T", {
+    body: d.body || "",
     icon: "icon-192.png",
     badge: "icon-192.png",
-    tag: d.tag || "ht-wake",
+    tag: d.tag || "ht",
     renotify: true,
-    requireInteraction: true,
-    vibrate: [400, 150, 400, 150, 800],
-    lang: "ar", dir: "rtl",
-  }));
+    requireInteraction: !!d.wake,
+    vibrate: d.wake ? [400, 150, 400, 150, 800] : [200, 100, 200],
+    lang: d.lang || "ar", dir: d.dir || "rtl",
+  })];
+  if (d.badge > 0 && self.navigator && "setAppBadge" in self.navigator) {
+    jobs.push(self.navigator.setAppBadge(d.badge).catch(() => {}));
+  }
+  e.waitUntil(Promise.all(jobs));
 });
 
 self.addEventListener("notificationclick", (e) => {
