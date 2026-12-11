@@ -836,11 +836,16 @@ async function enablePush() {
   const key = b64uToBytes(VAPID_PUBLIC_KEY);
   let sub = await reg.pushManager.getSubscription();
   // اشتراك قديم بمفتاح مختلف (بعد تغيير المفاتيح): نلغيه ونشترك من جديد
+  // اشتراك قديم بمفتاح مختلف: Safari لا يُظهر مفتاح الاشتراك، لذلك نحفظ المفتاح الذي اشتركنا به
   const old = sub?.options?.applicationServerKey;
-  if (sub && old && !sameBytes(new Uint8Array(old), key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  let savedKey = null;
+  try { savedKey = localStorage.getItem("ht_push_key"); } catch {}
+  const stale = sub && ((old && !sameBytes(new Uint8Array(old), key)) || savedKey !== VAPID_PUBLIC_KEY);
+  if (stale) { await sub.unsubscribe().catch(() => {}); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const j = sub.toJSON();
   await rpc("save_push", { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  try { localStorage.setItem("ht_push_key", VAPID_PUBLIC_KEY); } catch {}
 }
 
 // عند كل فتح: إذا كانت الإشعارات مسموحة، نتأكد بهدوء أن الاشتراك صالح ومحفوظ
