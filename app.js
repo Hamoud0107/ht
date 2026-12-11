@@ -8,7 +8,7 @@ function applyTheme(g) {
   const v = g === "m" || g === "f" ? g : "";
   document.documentElement.dataset.theme = v;
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = v === "m" ? "#060a12" : v === "f" ? "#12060f" : "#0e0709";
+  if (m) m.content = v === "m" ? "#060a12" : v === "f" ? "#fff4f8" : "#0e0709";
   try { localStorage.setItem("ht_theme", v); } catch {}
 }
 try { applyTheme(localStorage.getItem("ht_theme")); } catch {}
@@ -48,6 +48,7 @@ const P = {
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
   alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.38 18.7 4 21M17.64 18.67 20 21"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  game: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.54-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
 };
 const icon = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -420,13 +421,15 @@ function renderMain() {
     <nav class="bottom">
       ${navBtn("today", "sun", T("navToday"))}
       ${navBtn("us", "trophy", T("navUs"))}
+      ${navBtn("games", "game", T("navGames"))}
       ${navBtn("comfort", "mail", T("navComfort"))}
       ${navBtn("archive", "book", T("navArchive"))}
     </nav>`;
   app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; comfortPick = null; renderMain(); }));
   $("#gear").onclick = () => { tab = "settings"; renderMain(); };
   updateDots();
-  ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
+  clearInterval(momentTimer);
+  ({ today: viewToday, us: viewUs, games: viewGames, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
 }
 
 // تحميل حالة اليوم مرة واحدة لكل عرض
@@ -445,6 +448,7 @@ async function loadToday() {
   const chip = document.querySelector(".couple-chip");
   if (chip) chip.outerHTML = coupleChip();
   updateDots();
+  loadPending();
   return t;
 }
 
@@ -473,6 +477,7 @@ function updateDots() {
     comfort: (t.comfort?.for_me || 0) > Number(seen.get("notes") || 0)
           || (!!t.comfort?.partner_opened_at && t.comfort.partner_opened_at !== seen.get("opened")),
     archive: false,
+    games: !!gPending && (gPending.moment_now || gPending.n > 0),
   };
   if (tab === "us" && t.prize) { seen.set("prize", prizeKey(t)); dot.us = false; }
   if (tab === "comfort") {
@@ -528,7 +533,7 @@ function checkCelebrations(t) {
     const p = document.getElementById("ptr");
     if (p) { p.style.transform = ""; p.style.opacity = ""; p.classList.remove("ready"); }
     if (y0 != null && dy > 80 && state?.couple) {
-      ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
+      ({ today: viewToday, us: viewUs, games: viewGames, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
     }
     y0 = null; dy = 0;
   });
@@ -805,8 +810,10 @@ async function viewUs() {
     </div>
     ${prizeCard(t, partner)}
     ${weekCard(t, partner)}
-    ${milestonesHtml(t.days_together)}`;
+    ${milestonesHtml(t.days_together)}
+    <div id="badgesBox"></div>`;
   bindPrize(t);
+  rpc("game_state").then((g) => { lastG = g; const bx = document.getElementById("badgesBox"); if (bx && tab === "us") bx.innerHTML = badgesHtml(g.badges); }).catch(() => {});
   checkCelebrations(t);
 }
 
@@ -834,6 +841,7 @@ function weekCard(t, partner) {
       <div class="who" dir="auto">${who}</div>
       <div class="pts"><span dir="ltr">${s.score < 0 ? "−" + Math.abs(s.score) : s.score}</span> <small>${T("pts")}</small></div>
       <div class="muted" style="font-size:12.5px">${T("tasksOf", { a: s.tasks, b: w.required })}</div>
+      ${s.bonus ? `<div class="bonus-line">🎮 <span dir="ltr">+${s.bonus}</span></div>` : ""}
       <div class="bar"><i style="width:${Math.round((s.score / max) * 100)}%"></i></div>
     </div>`;
   return `
@@ -957,6 +965,325 @@ async function compress(file) {
   c.height = Math.round(img.height * s);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+// =========================================================
+//  🎮 نافذة «الألعاب» — نقاط إضافية فقط، الخطأ لا يُخصم منه شيء
+// =========================================================
+let lastG = null;          // game_state()
+let gPending = null;       // games_pending()
+let quizDraft = {};        // {qid: self_choice}
+let momentTimer = null;
+
+async function invokeAI(body) {
+  const { data, error } = await sb.functions.invoke("clever-task", { body });
+  if (error) {
+    let b = {};
+    try { b = await error.context.json(); } catch {}
+    throw new Error(b.error || error.message);
+  }
+  return data;
+}
+
+// بطاقة رفع صورة مشتركة (اللحظة، الكلمة، التحدي)
+function shotBox(id, opts = {}) {
+  return `
+    <label class="upload" id="up_${id}">
+      <input type="file" id="file_${id}" accept="image/*" ${opts.camera ? 'capture="environment"' : ""}>
+      <span class="upload-zone">${icon("camera", "lg")} ${opts.label || T("chooseShot")}</span>
+    </label>
+    <img id="prev_${id}" class="preview" hidden alt="">
+    <button id="go_${id}" hidden>${T("verify")}</button>`;
+}
+function bindShot(id, action) {
+  const inp = document.getElementById("file_" + id);
+  const go = document.getElementById("go_" + id);
+  if (!inp || !go) return;
+  let b64 = null;
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    try {
+      b64 = await compress(f);
+      const pv = document.getElementById("prev_" + id);
+      pv.src = "data:image/jpeg;base64," + b64; pv.hidden = false; go.hidden = false;
+    } catch { toast(T("imgError")); }
+  };
+  go.onclick = async () => {
+    if (!b64) return toast(errText("NO_IMAGE"));
+    busy(go, true, T("verifying"));
+    try {
+      const r = await invokeAI({ action, image: b64, mime: "image/jpeg" });
+      if (r.approved) {
+        celebrate(r.points ? 26 : 14);
+        toast(r.points ? T("gWon", { n: r.points }) : action === "moment" ? T("gOkWait") : (r.reason || T("gDone")));
+      } else toast(T("taskNo") + (r.reason || ""));
+      viewGames();
+    } catch (e) { toast(errMsg(e)); busy(go, false); }
+  };
+}
+
+const ptsChip = (n) => `<span class="pts-chip" dir="ltr">+${n}</span>`;
+const okLine = (who, st) => `<div class="status-line"><span dir="auto">${who}</span>${
+  st == null ? `<span class="badge wait">${T("gNotYet")}</span>`
+  : st.ok ? `<span class="badge ok">${icon("check")} ${T("gDone")}</span>`
+  : `<span class="badge bad">${T("gTryAgain", { n: Math.max(0, 5 - (st.attempts || 0)) })}</span>`}</div>`;
+
+// 🏅 الشارات (تظهر في «نحن»)
+function badgesHtml(list) {
+  if (!list?.length) return "";
+  return `<div class="card fade-in">
+    <span class="label">${icon("trophy")} ${T("badges")}</span>
+    <div class="badge-grid">${list.map((b) => {
+      const done = b.n >= b.goal;
+      const pct = Math.min(100, Math.round((b.n / b.goal) * 100));
+      return `<div class="bdg ${done ? "on" : ""}">
+        <span class="bdg-ic">${b.icon}</span>
+        <b>${T("bdg_" + b.id)}</b>
+        <small>${done ? T("bdgEarned") : `${Math.min(b.n, b.goal)}/${b.goal}`}</small>
+        <div class="bar thin"><i style="width:${pct}%"></i></div>
+      </div>`;
+    }).join("")}</div>
+  </div>`;
+}
+
+// ---- 📸 في اللحظة نفسها
+function momentCard(m, partner) {
+  if (m.state === "soon") return `
+    <div class="card fade-in game moment" id="gMoment">
+      <div class="g-head"><span class="g-ic">📸</span><div><b>${T("gMoment")}</b><small>${T("gMomentSub")}</small></div>${ptsChip(10)}</div>
+      <p class="muted" style="margin:0">${T("gMomentSoon")}</p>
+    </div>`;
+  if (m.state === "now") return `
+    <div class="card fade-in game moment live" id="gMoment">
+      <div class="g-head"><span class="g-ic pulse">📸</span><div><b>${T("gMomentNow")}</b><small>${T("gMomentSub")}</small></div>
+        <span class="countdown" id="mCount" data-s="${m.ends_in}">${fmtMMSS(m.ends_in)}</span></div>
+      <p class="big" style="margin:6px 0 10px">${esc(gtx(m.subject || ""))}</p>
+      ${m.mine?.ok ? `<p class="g-ok">${T("gMomentMine")}</p>` : shotBox("moment", { camera: true, label: T("gTakePhoto") })}
+      ${okLine("@" + partner, m.partner_ok ? { ok: true } : null)}
+    </div>`;
+  const both = m.mine?.ok && m.partner_ok;
+  return `
+    <div class="card fade-in game moment" id="gMoment">
+      <div class="g-head"><span class="g-ic">📸</span><div><b>${T("gMoment")}</b><small>${m.at ? T("gMomentWas", { t: m.at }) : ""}</small></div>${both ? ptsChip(10) : ""}</div>
+      <p style="margin:0">${esc(gtx(m.subject || ""))}</p>
+      <p class="muted" style="margin:6px 0 0">${both ? T("gMomentBoth") : T("gMomentMissed")}</p>
+    </div>`;
+}
+const fmtMMSS = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+function startMomentTimer() {
+  clearInterval(momentTimer);
+  const el = document.getElementById("mCount");
+  if (!el) return;
+  let s = Number(el.dataset.s);
+  momentTimer = setInterval(() => {
+    const e = document.getElementById("mCount");
+    if (!e) return clearInterval(momentTimer);
+    s = Math.max(0, s - 1);
+    e.textContent = fmtMMSS(s);
+    if (s === 0) { clearInterval(momentTimer); setTimeout(viewGames, 1500); }
+  }, 1000);
+}
+
+// ---- 🧠 كم تعرفني؟
+function quizCard(qs, partner) {
+  const total = qs.length;
+  const doneN = qs.filter((q) => q.mine).length;
+  const cur = qs.find((q) => !q.mine);
+  const correct = qs.filter((q) => q.mine && q.partner && q.mine.guess === q.partner.self).length;
+  let body = "";
+  if (cur) {
+    const step = quizDraft[cur.id] == null ? 1 : 2;
+    body = `
+      <div class="q-step"><span>${T("gQ", { i: doneN + 1, n: total })}</span><span class="muted">${step === 1 ? T("gQStepMe") : T("gQStepGuess", { p: partner })}</span></div>
+      <p class="big" style="margin:4px 0 12px">${esc(step === 1 ? gtx(cur.text) : gtx(cur.text, state.couple.partner_gender, state.me.gender))}</p>
+      ${step === 2 ? `<p class="muted guess-for">${T("gQGuessHint", { p: partner })}</p>` : ""}
+      <div class="opts">${cur.opts.map((o, i) => `<button class="opt ${step === 2 && quizDraft[cur.id] === i ? "mine-pick" : ""}" data-qi="${i}">${esc(o)}</button>`).join("")}</div>
+      ${step === 2 ? `<button class="text small" id="qBack">${T("back")}</button>` : ""}
+      ${cur.partner_done ? `<p class="muted" style="margin:10px 0 0">${T("gQPartnerDone", { p: partner })}</p>` : ""}`;
+  }
+  const results = qs.filter((q) => q.mine).map((q) => {
+    const g = q.partner;
+    return `<div class="q-res">
+      <p dir="auto">${esc(gtx(q.text))}</p>
+      <div class="q-row"><span>${T("gQMe")}</span><b>${esc(q.opts[q.mine.self])}</b></div>
+      ${g ? `
+        <div class="q-row"><span dir="ltr">@${partner}</span><b>${esc(q.opts[g.self])}</b></div>
+        <div class="q-row ${q.mine.guess === g.self ? "good" : "miss"}"><span>${T("gQMyGuess")}</span><b>${esc(q.opts[q.mine.guess])} ${q.mine.guess === g.self ? "✅ +3" : "❌"}</b></div>
+        <div class="q-row ${g.guess === q.mine.self ? "good" : "miss"}"><span>${T("gQHisGuess", { p: partner })}</span><b>${esc(q.opts[g.guess])} ${g.guess === q.mine.self ? "✅" : "❌"}</b></div>`
+      : `<div class="q-row"><span dir="ltr">@${partner}</span><span class="locked">${icon("lock")} ${T("gQWaiting")}</span></div>`}
+    </div>`;
+  }).join("");
+  return `
+    <div class="card fade-in game" id="gQuiz">
+      <div class="g-head"><span class="g-ic">🧠</span><div><b>${T("gQuiz")}</b><small>${T("gQuizSub")}</small></div>${ptsChip(3)}</div>
+      <div class="dots3">${qs.map((q) => `<i class="${q.mine ? "on" : ""}"></i>`).join("")}</div>
+      ${body}
+      ${!cur ? `<p class="g-ok">${T("gQAllDone", { c: correct, n: total })}</p>` : ""}
+      ${results ? `<details class="q-details" ${!cur ? "open" : ""}><summary>${T("gQResults")}</summary>${results}</details>` : ""}
+    </div>`;
+}
+function bindQuiz(qs) {
+  const cur = qs.find((q) => !q.mine);
+  if (!cur) return;
+  document.querySelectorAll("#gQuiz .opt").forEach((b) => (b.onclick = async () => {
+    const i = Number(b.dataset.qi);
+    if (quizDraft[cur.id] == null) { quizDraft[cur.id] = i; return viewGames(true); }
+    document.querySelectorAll("#gQuiz .opt").forEach((x) => (x.disabled = true));
+    try {
+      const r = await rpc("quiz_submit", { qid: cur.id, self_choice: quizDraft[cur.id], guess: i });
+      delete quizDraft[cur.id];
+      if (r?.points) { celebrate(14); toast(T("gWon", { n: r.points })); }
+      viewGames();
+    } catch (e) { toast(errMsg(e)); viewGames(true); }
+  }));
+  const back = document.getElementById("qBack");
+  if (back) back.onclick = () => { delete quizDraft[cur.id]; viewGames(true); };
+}
+
+// ---- 🔑 الكلمة السرية
+function wordCard(w) {
+  return `
+    <div class="card fade-in game" id="gWord">
+      <div class="g-head"><span class="g-ic">🔑</span><div><b>${T("gWord")}</b><small>${T("gWordSub")}</small></div>${ptsChip(5)}</div>
+      <div class="secret-word" dir="auto">${esc(w.text)}</div>
+      ${w.mine?.ok ? `<p class="g-ok">${T("gWordDone")}</p>` : `
+        <div class="hint">${icon("info")}<span>${T("gWordHint")}</span></div>
+        ${w.mine?.reason ? `<div class="reason">${esc(w.mine.reason)}</div>` : ""}
+        ${shotBox("word")}`}
+    </div>`;
+}
+
+// ---- 🏆 تحدي الأسبوع
+function challengeCard(c, partner) {
+  return `
+    <div class="card fade-in game" id="gChallenge">
+      <div class="g-head"><span class="g-ic">🏆</span><div><b>${T("gChallenge")}</b><small>${T("gChallengeSub")}</small></div>${ptsChip(20)}</div>
+      <p class="big" style="margin:4px 0 12px">${esc(gtx(c.text))}</p>
+      ${c.mine?.ok ? "" : `
+        <div class="hint">${icon("info")}<span>${c.type === "photo" ? T("gChPhoto") : T("gChAny")}</span></div>
+        ${c.mine?.reason ? `<div class="reason">${esc(c.mine.reason)}</div>` : ""}
+        ${shotBox("challenge")}`}
+      ${okLine(T("me"), c.mine)}
+      ${okLine("@" + partner, c.partner_ok ? { ok: true } : null)}
+    </div>`;
+}
+
+// ---- 🧩 خمّن الذكرى
+function riddleCard(r, partner) {
+  const forMe = r.for_me.map((x) => {
+    const waiting = x.guesses.some((g) => g.verdict == null);
+    return `<div class="riddle">
+      <div class="emojis" dir="ltr">${esc(x.emojis)}</div>
+      ${x.guesses.length ? `<div class="guesses">${x.guesses.map((g) => `<span class="gs ${g.verdict === false ? "no" : g.verdict ? "ok" : ""}">${esc(g.guess)} ${g.verdict === false ? "❌" : g.verdict ? "✅" : "⏳"}</span>`).join("")}</div>` : ""}
+      ${waiting ? `<p class="muted">${T("gRWaitJudge", { p: partner })}</p>` : x.guesses.length >= 5 ? `<p class="muted">${T("gRNoMore")}</p>` : `
+        <div class="row"><input id="rg_${x.id}" maxlength="200" placeholder="${T("gRGuessPh")}" dir="auto"><button class="small" data-rg="${x.id}">${T("gRGuess")}</button></div>`}
+    </div>`;
+  }).join("");
+  const m = r.mine;
+  const mine = m ? `<div class="riddle mine">
+      <small class="muted">${T("gRMine")}</small>
+      <div class="emojis" dir="ltr">${esc(m.emojis)}</div>
+      <p class="muted" style="margin:4px 0">${T("gRAnswer")}: <b dir="auto">${esc(m.answer)}</b></p>
+      ${m.guesses.map((g) => `<div class="judge"><span dir="auto">${esc(g.guess)}</span>${g.verdict == null
+        ? `<span><button class="small" data-j="${g.id}" data-ok="1">✅ ${T("gRRight")}</button><button class="small ghost" data-j="${g.id}" data-ok="0">❌</button></span>`
+        : (g.verdict ? "✅" : "❌")}</div>`).join("")}
+      ${!m.guesses.length ? `<p class="muted">${T("gRNoGuess", { p: partner })}</p>` : ""}
+      <button class="text small" id="rReveal" data-id="${m.id}">${T("gRReveal")}</button>
+    </div>` : `
+    <div class="new-riddle">
+      <input id="rEmo" maxlength="60" placeholder="${T("gREmojiPh")}" dir="ltr" class="emoji-in">
+      <input id="rAns" maxlength="200" placeholder="${T("gRAnswerPh")}" dir="auto">
+      <button id="rCreate">${T("gRCreate")}</button>
+    </div>`;
+  const recent = r.recent.length ? `<details class="q-details"><summary>${T("gRRecent")}</summary>${r.recent.map((x) =>
+    `<div class="q-row"><span dir="ltr">${esc(x.emojis)}</span><b dir="auto">${esc(x.answer)} ${x.status === "solved" ? "✅" : "👀"}</b></div>`).join("")}</details>` : "";
+  return `
+    <div class="card fade-in game" id="gRiddle">
+      <div class="g-head"><span class="g-ic">🧩</span><div><b>${T("gRiddle")}</b><small>${T("gRiddleSub")}</small></div>${ptsChip(5)}</div>
+      ${forMe}${mine}${recent}
+    </div>`;
+}
+function bindRiddle() {
+  const act = (btn, fn) => async () => {
+    busy(btn, true);
+    try { const r = await fn(); if (r?.points) { celebrate(16); toast(T("gWon", { n: r.points })); } viewGames(); }
+    catch (e) { toast(errMsg(e)); busy(btn, false); }
+  };
+  document.querySelectorAll("[data-rg]").forEach((b) => (b.onclick = act(b, () => rpc("riddle_guess", { rid: Number(b.dataset.rg), guess: $("#rg_" + b.dataset.rg).value }))));
+  document.querySelectorAll("[data-j]").forEach((b) => (b.onclick = act(b, () => rpc("riddle_judge", { gid: Number(b.dataset.j), ok: b.dataset.ok === "1" }))));
+  const c = $("#rCreate");
+  if (c) c.onclick = act(c, () => rpc("riddle_create", { emojis: $("#rEmo").value, answer: $("#rAns").value }).then(() => toast(T("gRSent"))));
+  const rv = $("#rReveal");
+  if (rv) rv.onclick = act(rv, () => rpc("riddle_reveal", { rid: Number(rv.dataset.id) }));
+}
+
+// ---- ✍️ أكمل جملتي
+function sentenceCard(s, partner) {
+  return `
+    <div class="card fade-in game" id="gSentence">
+      <div class="g-head"><span class="g-ic">✍️</span><div><b>${T("gSentence")}</b><small>${T("gSentenceSub")}</small></div>${ptsChip(2)}</div>
+      ${s.to_complete.map((x) => `<div class="sentence">
+        <p class="big" dir="auto" style="margin:0 0 8px">${esc(x.start)} …</p>
+        <textarea id="sc_${x.id}" maxlength="300" placeholder="${T("gSCompletePh")}" dir="auto"></textarea>
+        <button class="small" data-sc="${x.id}" style="margin-top:8px">${T("gSComplete")}</button>
+      </div>`).join("")}
+      ${s.waiting.map((x) => `<div class="bubble me"><small>${T("gSWaiting", { p: partner })}</small>${esc(x.start)} …</div>`).join("")}
+      ${s.waiting.length < 3 ? `<div class="row" style="margin-top:10px"><input id="sStart" maxlength="160" placeholder="${T("gSStartPh")}" dir="auto"><button class="small" id="sSend">${T("send")}</button></div>` : ""}
+      ${s.recent.length ? `<details class="q-details"><summary>${T("gSRecent")}</summary>${s.recent.map((x) =>
+        `<div class="sent-pair"><span dir="auto">${esc(x.start)}</span> <b dir="auto">${esc(x.completion)}</b></div>`).join("")}</details>` : ""}
+    </div>`;
+}
+function bindSentence() {
+  document.querySelectorAll("[data-sc]").forEach((b) => (b.onclick = async () => {
+    busy(b, true);
+    try {
+      const r = await rpc("sentence_complete", { sid: Number(b.dataset.sc), completion: $("#sc_" + b.dataset.sc).value });
+      celebrate(12); toast(r?.points ? T("gWon", { n: r.points }) : T("gSDone")); viewGames();
+    } catch (e) { toast(errMsg(e)); busy(b, false); }
+  }));
+  const s = $("#sSend");
+  if (s) s.onclick = async () => {
+    busy(s, true);
+    try { await rpc("sentence_start", { start: $("#sStart").value }); toast(T("gSSent")); viewGames(); }
+    catch (e) { toast(errMsg(e)); busy(s, false); }
+  };
+}
+
+async function viewGames(cached = false) {
+  const view = document.getElementById("view");
+  let g = lastG;
+  if (!cached || !g) {
+    try { g = await rpc("game_state"); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
+    lastG = g;
+    loadPending();
+  }
+  if (tab !== "games") return;
+  const partner = esc(state.couple.partner_username);
+  const b = g.bonus;
+  view.innerHTML = `
+    <div class="card fade-in bonus-hero">
+      <div class="bonus-num"><b dir="ltr">+${b.week}</b><span>${T("gBonusWeek")}</span></div>
+      <div class="bonus-vs"><span dir="ltr">@${partner}</span><b dir="ltr">+${b.partner_week}</b></div>
+      <p class="muted" style="margin:10px 0 0">${T("gNoPenalty")}</p>
+    </div>
+    ${momentCard(g.moment, partner)}
+    ${quizCard(g.quiz, partner)}
+    ${riddleCard(g.riddles, partner)}
+    ${sentenceCard(g.sentences, partner)}
+    ${wordCard(g.word)}
+    ${challengeCard(g.challenge, partner)}`;
+  bindQuiz(g.quiz);
+  bindRiddle();
+  bindSentence();
+  bindShot("moment", "moment");
+  bindShot("word", "word");
+  bindShot("challenge", "challenge");
+  startMomentTimer();
+}
+
+async function loadPending() {
+  try { gPending = await rpc("games_pending"); updateDots(); } catch {}
 }
 
 // ---------- 💌 رسائل وقت الحاجة ----------
