@@ -410,7 +410,7 @@ async function viewToday() {
     if (!imageB64) return toast(ERRORS.NO_IMAGE);
     busy(verify, true, "جارٍ التحقق...");
     try {
-      const { data, error } = await sb.functions.invoke("verify-task", { body: { image: imageB64, mime: "image/jpeg" } });
+      const { data, error } = await sb.functions.invoke("clever-task", { body: { image: imageB64, mime: "image/jpeg" } });
       if (error) {
         let body = {};
         try { body = await error.context.json(); } catch {}
