@@ -1,5 +1,5 @@
 // يحفظ ملفات التطبيق ليفتح بسرعة. طلبات Supabase لا تُحفظ أبداً.
-const CACHE = "ht-v8";
+const CACHE = "ht-v10";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "i18n.js", "config.js", "manifest.json",
   "icon-192.png", "icon-512.png", "icon-180.png"];
 

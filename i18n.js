@@ -32,7 +32,7 @@ const S = {
     minDuration: " المدة: {n} ثانية على الأقل.",
     screenshotHint: "ثم {خذ|خذي} لقطة شاشة <b>كاملة</b> للمحادثة (يظهر فيها الاسم في الأعلى) {وارفعها|وارفعيها} هنا.",
     notDone: "لم تُنجز بعد", approved: "مقبولة", partnerApproved: "[قبلها حبيبك|قبلتها حبيبتك]", youApproved: "{قبلتها أنت|قبلتِها أنتِ}", refused: "مرفوضة",
-    streak: "أيام متتالية", daysTogether: "يوماً معاً هنا",
+    streak: "أيام متتالية", daysTogether: "{dw} معاً هنا",
     question: "سؤال اليوم", answerPh: "{اكتب|اكتبي} جوابك... يبقى مخفياً حتى [يجيب حبيبك|تجيب حبيبتك]، ولن {ترى|تري} [جوابه|جوابها] حتى {تجيب|تجيبي}",
     sendAnswer: "إرسال جوابي", partnerAnswered: "[حبيبك أجاب، وينتظر|حبيبتك أجابت، وتنتظر] جوابك ✨", partnerNotAnswered: "[حبيبك لم يجب|حبيبتك لم تجب] بعد",
     me: "أنا", partnerLocked: "[لم يجب بعد، سيظهر جوابه|لم تجب بعد، سيظهر جوابها] هنا",
@@ -48,7 +48,7 @@ const S = {
     partnerWoke: "[استيقظ|استيقظت] {t}", partnerNotWoke: "[لم يستيقظ|لم تستيقظ] بعد",
     toastWakeOk: "صباح الخير ☀️ +15 دقيقة لرصيدك", toastWakePen: "تأخرت {late} دقيقة · −10 نقاط", toastWakeBank: "تأخرت {late} دقيقة · خُصمت من رصيدك",
     weekPoints: "نقاط هذا الأسبوع", pts: "نقطة", tasksOf: "{a}/{b} مهام",
-    rules: "المهمة 10 نقاط · الجواب 5 · قبل الظهر +2 · الاستيقاظ المتأخر دون رصيد أو الغياب −10<br>كل اثنين: صاحب النقاط الأعلى يختار طلباً بسيطاً من شريكه <b>إذا أنجز كل مهام الأسبوع</b>، وصاحب النقاط الأقل ينفّذ عقاباً صغيراً 😅",
+    rules: "المهمة 10 نقاط · الجواب 5 · المهمة قبل الظهر +2<br>كل اثنين: صاحب النقاط الأعلى يختار طلباً بسيطاً من شريكه <b>إذا أنجز كل مهام الأسبوع</b>، وصاحب النقاط الأقل ينفّذ عقاباً صغيراً 😅",
     weekResult: "نتيجة الأسبوع", noWinner: "لا فائز في الأسبوع الماضي: صاحب النقاط الأعلى لم ينجز كل المهام.",
     wonFulfilled: "[فاز|فازت] {w} بالأسبوع الماضي، ونُفّذ [طلبه|طلبها] ✅", wonWaived: "[فاز|فازت] {w} بالأسبوع الماضي، [وتنازل عن طلبه|وتنازلت عن طلبها] 🤍",
     youWon: "مبروك! فزت بالأسبوع 🎉", chooseWish: "{اختر|اختاري} طلباً واحداً لـ {p}. لن [يستطيع متابعة مهامه حتى ينفّذه|تستطيع متابعة مهامها حتى تنفّذه] {وتؤكد أنت|وتؤكدي أنتِ} ذلك.",
@@ -63,9 +63,9 @@ const S = {
     done: "تم 🤍", sentForConfirm: "أُرسل للتأكيد ⏳", wishFulfilled: "رائع! نُفّذ الطلب ✅", wishBack: "عاد الطلب [إليه ليُنفّذه|إليها لتُنفّذه]",
     punFulfilled: "تم تنفيذ العقاب ✅", punBack: "عاد العقاب [إليه|إليها]",
     archiveEmptyTitle: "دفتر ذكرياتكما", archiveEmpty: "هنا ستُحفظ أجوبتكما كل يوم.",
-    whatsapp: "واتساب", alarm: "الإشعارات والمنبّه", alarmDesc: "يصلك إشعار عندما [يجيب حبيبك أو ينجز مهمته|تجيب حبيبتك أو تنجز مهمتها]، وتذكير الساعة 12:00 و22:00، ومنبّه 07:00 ثم 07:10 إذا لم {تضغط|تضغطي} زر الاستيقاظ.",
+    whatsapp: "واتساب", alarm: "الإشعارات", alarmDesc: "يصلك إشعار عندما [يجيب حبيبك أو ينجز مهمته|تجيب حبيبتك أو تنجز مهمتها]، وتذكير الساعة 12:00، وإشعار عند بدء الجولة الثانية الساعة 22:00.",
     pushOn: "الإشعارات مفعّلة ✓ (إعادة التفعيل)", pushEnable: "تفعيل الإشعارات", addCalendar: "إضافة منبّه يومي إلى التقويم",
-    alarmHint: "على الآيفون تعمل الإشعارات فقط إذا كان التطبيق مثبّتاً على الشاشة الرئيسية (iOS 16.4 أو أحدث). للأمان، {اضبط|اضبطي} أيضاً منبّه هاتفك على 07:00.",
+    alarmHint: "على الآيفون تعمل الإشعارات فقط إذا كان التطبيق مثبّتاً على الشاشة الرئيسية (iOS 16.4 أو أحدث).",
     account: "الحساب", pairedWith: "{مقترن|مقترنة} بـ", since: "منذ", unpair: "فكّ الاقتران",
     unpairConfirm: "هل {أنت متأكد|أنتِ متأكدة} من فكّ الاقتران؟ ستتوقف السلسلة، وتحتاجان إلى اقتران جديد للعودة.", pushEnabled: "تم تفعيل الإشعارات 🔔",
     icsSummary: "☀️ H❤️‍🔥T — وقت الاستيقاظ", icsDesc: "افتح التطبيق واضغط زر الاستيقاظ قبل 07:15", icsA1: "حان وقت الاستيقاظ ☀️", icsA2: "بقيت 5 دقائق ⏰",
@@ -88,10 +88,16 @@ const S = {
     forgot: "نسيت كلمة السر؟", resetTitle: "تغيير كلمة السر", resetIntro: "{اطلب|اطلبي} من [حبيبك أن يكتب كلمة سره هو|حبيبتك أن تكتب كلمة سرها هي] على هاتفك، لنتأكد أنكما زوجان.",
     yourUsernameLbl: "اسم المستخدم الخاص بك", partnerPass: "كلمة سر [حبيبك|حبيبتك]", newPass: "كلمة السر الجديدة",
     resetBtn: "تغيير كلمة السر", resetDone: "تم تغيير كلمة السر ✅ {سجّل|سجّلي} الدخول الآن", back: "رجوع",
-    round1: "الجولة الأولى", round2: "الجولة الثانية",
+    round1: "الجولة الأولى", round2: "الجولة الثانية", round1l: "الجولة الأولى", round2l: "الجولة الثانية",
     round2Locked: "تفتح الجولة الثانية الساعة 22:00", round2Hint: "سؤال جديد ومهمة جديدة قبل النوم، حتى منتصف الليل 🌙",
-    notifTitle: "{فعّل|فعّلي} الإشعارات 🔔", notifBody: "لتعرف عندما [يجيب حبيبك أو ينجز مهمته|تجيب حبيبتك أو تنجز مهمتها]، ولتصلك تذكيرات الجولتين والمنبّه.",
+    notifTitle: "{فعّل|فعّلي} الإشعارات 🔔", notifBody: "لتعرف عندما [يجيب حبيبك أو ينجز مهمته|تجيب حبيبتك أو تنجز مهمتها]، ولتصلك تذكيرات الجولتين.",
+    navUs: "نحن", nextTitle: "خطوتك التالية", go: "هيا",
+    nextAnswer: "{أجب|أجيبي} على سؤال {r}", nextTask: "{أنجز|أنجزي} مهمة {r}", nextWake: "{اضغط|اضغطي} زر الاستيقاظ ☀️", nextPrize: "نتيجة الأسبوع تنتظرك 🏆",
+    allDone: "{أنجزت|أنجزتِ} كل شيء اليوم 🎉", allDoneWait: "الجولة الثانية تبدأ الساعة 22:00 🌙",
+    milestones: "محطاتنا", days: "يوماً", msNext: "باقي {n} {dw} على {m} {mw} معاً 💞", msReached: "🎉 {n} {dw} معاً!",
+    avatar: "صورتي", pickEmoji: "{اختر|اختاري} إيموجي أو {ارفع|ارفعي} صورة تظهر بجانب اسمك", uploadPhoto: "رفع صورة", removePhoto: "حذف الصورة", avatarSaved: "تم الحفظ ✅",
     E: {
+      BAD_AVATAR: "الصورة غير صالحة أو كبيرة جداً",
       NOT_OPEN: "الجولة الثانية لم تبدأ بعد (22:00)", BAD_SLOT: "جولة غير صالحة",
       BAD_GENDER: "اختيار غير صالح", BAD_CAT: "اختيار غير صالح", TOO_LONG: "النص طويل جداً", TOO_MANY_NOTES: "وصلت للحد الأقصى من الرسائل (100)",
       RESET_FAILED: "المعلومات غير صحيحة. {تأكد|تأكدي} من اسم المستخدم وكلمة سر [حبيبك|حبيبتك]", RESET_LIMIT: "محاولات كثيرة، {حاول|حاولي} غداً", WEAK_PASSWORD: "كلمة السر الجديدة: 8 أحرف على الأقل",
@@ -135,7 +141,7 @@ const S = {
     minDuration: " Durée : au moins {n} secondes.",
     screenshotHint: "Ensuite, fais une capture d'écran <b>complète</b> de la conversation (avec le nom en haut) et ajoute-la ici.",
     notDone: "Pas encore faite", approved: "Validée", partnerApproved: "Validée par ton amour", youApproved: "Validée par toi", refused: "Refusée",
-    streak: "jours d'affilée", daysTogether: "jours ensemble ici",
+    streak: "jours d'affilée", daysTogether: "{dw} ensemble ici",
     question: "Question du jour", answerPh: "Écris ta réponse… elle reste cachée jusqu'à ce que ton amour réponde, et tu ne verras sa réponse qu'après avoir répondu",
     sendAnswer: "Envoyer ma réponse", partnerAnswered: "Ton amour a répondu et attend ta réponse ✨", partnerNotAnswered: "Ton amour n'a pas encore répondu",
     me: "Moi", partnerLocked: "Pas encore répondu, sa réponse apparaîtra ici",
@@ -151,7 +157,7 @@ const S = {
     partnerWoke: "[Réveillé|Réveillée] à {t}", partnerNotWoke: "Pas encore [réveillé|réveillée]",
     toastWakeOk: "Bonjour ☀️ +15 min de crédit", toastWakePen: "Retard de {late} min · −10 points", toastWakeBank: "Retard de {late} min · déduit de ton crédit",
     weekPoints: "Points de la semaine", pts: "points", tasksOf: "{a}/{b} missions",
-    rules: "Mission 10 points · Réponse 5 · Avant midi +2 · Réveil manqué ou en retard sans crédit −10<br>Chaque lundi : celui qui a le plus de points choisit une petite demande <b>s'il a fait toutes les missions de la semaine</b>, et celui qui en a le moins fait un petit gage 😅",
+    rules: "Mission 10 points · Réponse 5 · Mission avant midi +2<br>Chaque lundi : celui qui a le plus de points choisit une petite demande <b>s'il a fait toutes les missions de la semaine</b>, et celui qui en a le moins fait un petit gage 😅",
     weekResult: "Résultat de la semaine", noWinner: "Pas de gagnant la semaine dernière : le meilleur score n'a pas fait toutes les missions.",
     wonFulfilled: "{w} a gagné la semaine dernière, et sa demande a été faite ✅", wonWaived: "{w} a gagné la semaine dernière et a renoncé à sa demande 🤍",
     youWon: "Bravo ! Tu as gagné la semaine 🎉", chooseWish: "Choisis une demande pour {p}. [Il|Elle] ne pourra pas continuer ses missions avant de l'avoir faite et que tu confirmes.",
@@ -166,9 +172,9 @@ const S = {
     done: "C'est noté 🤍", sentForConfirm: "Envoyé pour confirmation ⏳", wishFulfilled: "Super ! Demande faite ✅", wishBack: "La demande lui est renvoyée",
     punFulfilled: "Gage fait ✅", punBack: "Le gage lui est renvoyé",
     archiveEmptyTitle: "Votre carnet de souvenirs", archiveEmpty: "Vos réponses seront gardées ici chaque jour.",
-    whatsapp: "WhatsApp", alarm: "Notifications et réveil", alarmDesc: "Tu reçois une notification quand ton amour répond ou fait sa mission, des rappels à 12:00 et 22:00, et le réveil à 07:00 puis 07:10.",
+    whatsapp: "WhatsApp", alarm: "Notifications", alarmDesc: "Tu reçois une notification quand ton amour répond ou fait sa mission, un rappel à 12:00 et une notification quand la deuxième manche commence à 22:00.",
     pushOn: "Notifications activées ✓ (réactiver)", pushEnable: "Activer les notifications", addCalendar: "Ajouter un réveil quotidien au calendrier",
-    alarmHint: "Sur iPhone, les notifications ne marchent que si l'appli est installée sur l'écran d'accueil (iOS 16.4 ou plus). Par sécurité, mets aussi une alarme à 07:00.",
+    alarmHint: "Sur iPhone, les notifications ne marchent que si l'appli est installée sur l'écran d'accueil (iOS 16.4 ou plus).",
     account: "Compte", pairedWith: "{Lié|Liée} à", since: "depuis le", unpair: "Se délier",
     unpairConfirm: "Tu es {sûr|sûre} de vouloir vous délier ? La série s'arrêtera et il faudra refaire une demande.", pushEnabled: "Notifications activées 🔔",
     icsSummary: "☀️ H❤️‍🔥T — Réveil", icsDesc: "Ouvre l'appli et appuie sur le bouton du réveil avant 07:15", icsA1: "C'est l'heure de se réveiller ☀️", icsA2: "Plus que 5 minutes ⏰",
@@ -191,10 +197,16 @@ const S = {
     forgot: "Mot de passe oublié ?", resetTitle: "Changer le mot de passe", resetIntro: "Demande à ton amour de taper son propre mot de passe sur ton téléphone, pour prouver que vous êtes un couple.",
     yourUsernameLbl: "Ton nom d'utilisateur", partnerPass: "Mot de passe de ton amour", newPass: "Nouveau mot de passe",
     resetBtn: "Changer le mot de passe", resetDone: "Mot de passe changé ✅ Connecte-toi maintenant", back: "Retour",
-    round1: "Première manche", round2: "Deuxième manche",
+    round1: "Première manche", round2: "Deuxième manche", round1l: "première manche", round2l: "deuxième manche",
     round2Locked: "La deuxième manche ouvre à 22:00", round2Hint: "Une nouvelle question et une nouvelle mission avant de dormir, jusqu'à minuit 🌙",
-    notifTitle: "Active les notifications 🔔", notifBody: "Pour savoir quand ton amour répond ou fait sa mission, et recevoir les rappels et le réveil.",
+    notifTitle: "Active les notifications 🔔", notifBody: "Pour savoir quand ton amour répond ou fait sa mission, et recevoir les rappels des manches.",
+    navUs: "Nous", nextTitle: "Prochaine étape", go: "Go",
+    nextAnswer: "Réponds à la question de la {r}", nextTask: "Fais la mission de la {r}", nextWake: "Appuie sur le bouton du réveil ☀️", nextPrize: "Le résultat de la semaine t'attend 🏆",
+    allDone: "Tu as tout fait aujourd'hui 🎉", allDoneWait: "La deuxième manche commence à 22:00 🌙",
+    milestones: "Nos étapes", days: "jours", msNext: "Encore {n} {dw} avant {m} {mw} ensemble 💞", msReached: "🎉 {n} {dw} ensemble !",
+    avatar: "Ma photo", pickEmoji: "Choisis un emoji ou une photo à côté de ton nom", uploadPhoto: "Ajouter une photo", removePhoto: "Supprimer la photo", avatarSaved: "Enregistré ✅",
     E: {
+      BAD_AVATAR: "Image invalide ou trop grande",
       NOT_OPEN: "La deuxième manche n'a pas encore commencé (22:00)", BAD_SLOT: "Manche invalide",
       BAD_GENDER: "Choix invalide", BAD_CAT: "Choix invalide", TOO_LONG: "Texte trop long", TOO_MANY_NOTES: "Nombre maximum de messages atteint (100)",
       RESET_FAILED: "Informations incorrectes. Vérifie le nom d'utilisateur et le mot de passe de ton amour", RESET_LIMIT: "Trop d'essais, réessaie demain", WEAK_PASSWORD: "Nouveau mot de passe : 8 caractères minimum",
@@ -238,7 +250,7 @@ const S = {
     minDuration: " Length: at least {n} seconds.",
     screenshotHint: "Then take a <b>full</b> screenshot of the chat (with the name at the top) and upload it here.",
     notDone: "Not done yet", approved: "Approved", partnerApproved: "Approved by your love", youApproved: "Approved by you", refused: "Rejected",
-    streak: "day streak", daysTogether: "days together here",
+    streak: "day streak", daysTogether: "{dw} together here",
     question: "Question of the day", answerPh: "Write your answer… it stays hidden until your love answers, and you'll see theirs once you've answered",
     sendAnswer: "Send my answer", partnerAnswered: "Your love answered and is waiting for yours ✨", partnerNotAnswered: "Your love hasn't answered yet",
     me: "Me", partnerLocked: "Not answered yet, their answer will show here",
@@ -254,7 +266,7 @@ const S = {
     partnerWoke: "Up at {t}", partnerNotWoke: "Not up yet",
     toastWakeOk: "Good morning ☀️ +15 min credit", toastWakePen: "{late} min late · −10 points", toastWakeBank: "{late} min late · taken from your credit",
     weekPoints: "This week's points", pts: "points", tasksOf: "{a}/{b} tasks",
-    rules: "Task 10 points · Answer 5 · Before noon +2 · Missed or late wake-up without credit −10<br>Every Monday: the top scorer picks a small request <b>if they did every task that week</b>, and the lowest scorer does a small dare 😅",
+    rules: "Task 10 points · Answer 5 · Task before noon +2<br>Every Monday: the top scorer picks a small request <b>if they did every task that week</b>, and the lowest scorer does a small dare 😅",
     weekResult: "Week result", noWinner: "No winner last week: the top scorer didn't finish every task.",
     wonFulfilled: "{w} won last week, and their request was done ✅", wonWaived: "{w} won last week and waived their request 🤍",
     youWon: "Congrats! You won the week 🎉", chooseWish: "Pick one request for {p}. They can't continue their tasks until they do it and you confirm.",
@@ -269,9 +281,9 @@ const S = {
     done: "Done 🤍", sentForConfirm: "Sent for confirmation ⏳", wishFulfilled: "Great! Request done ✅", wishBack: "The request goes back to them",
     punFulfilled: "Dare done ✅", punBack: "The dare goes back to them",
     archiveEmptyTitle: "Your memory book", archiveEmpty: "Your answers will be kept here every day.",
-    whatsapp: "WhatsApp", alarm: "Notifications & alarm", alarmDesc: "Get notified when your love answers or does their task, reminders at 12:00 and 22:00, and the alarm at 07:00 and 07:10.",
+    whatsapp: "WhatsApp", alarm: "Notifications", alarmDesc: "Get notified when your love answers or does their task, a reminder at 12:00, and a notification when round two starts at 22:00.",
     pushOn: "Notifications on ✓ (re-enable)", pushEnable: "Turn on notifications", addCalendar: "Add a daily alarm to your calendar",
-    alarmHint: "On iPhone, notifications only work when the app is installed on the home screen (iOS 16.4 or later). To be safe, also set a phone alarm for 07:00.",
+    alarmHint: "On iPhone, notifications only work when the app is installed on the home screen (iOS 16.4 or later).",
     account: "Account", pairedWith: "Paired with", since: "since", unpair: "Unpair",
     unpairConfirm: "Are you sure you want to unpair? Your streak will stop and you'll need a new request to pair again.", pushEnabled: "Notifications on 🔔",
     icsSummary: "☀️ H❤️‍🔥T — Wake-up time", icsDesc: "Open the app and press the wake-up button before 07:15", icsA1: "Time to wake up ☀️", icsA2: "5 minutes left ⏰",
@@ -294,10 +306,16 @@ const S = {
     forgot: "Forgot password?", resetTitle: "Change password", resetIntro: "Ask your love to type their own password on your phone, to prove you're a couple.",
     yourUsernameLbl: "Your username", partnerPass: "Your love's password", newPass: "New password",
     resetBtn: "Change password", resetDone: "Password changed ✅ Log in now", back: "Back",
-    round1: "Round one", round2: "Round two",
+    round1: "Round one", round2: "Round two", round1l: "round one", round2l: "round two",
     round2Locked: "Round two opens at 22:00", round2Hint: "A new question and task before bed, until midnight 🌙",
-    notifTitle: "Turn on notifications 🔔", notifBody: "To know when your love answers or does their task, and to get round reminders and the alarm.",
+    notifTitle: "Turn on notifications 🔔", notifBody: "To know when your love answers or does their task, and to get round reminders.",
+    navUs: "Us", nextTitle: "Your next step", go: "Go",
+    nextAnswer: "Answer the {r} question", nextTask: "Do the {r} task", nextWake: "Press the wake-up button ☀️", nextPrize: "The week's result is waiting 🏆",
+    allDone: "You did everything today 🎉", allDoneWait: "Round two starts at 22:00 🌙",
+    milestones: "Our milestones", days: "days", msNext: "{n} {dw} to go until {m} {mw} together 💞", msReached: "🎉 {n} {dw} together!",
+    avatar: "My picture", pickEmoji: "Pick an emoji or a photo shown next to your name", uploadPhoto: "Upload photo", removePhoto: "Remove photo", avatarSaved: "Saved ✅",
     E: {
+      BAD_AVATAR: "Invalid or too large image",
       NOT_OPEN: "Round two hasn't started yet (22:00)", BAD_SLOT: "Invalid round",
       BAD_GENDER: "Invalid choice", BAD_CAT: "Invalid choice", TOO_LONG: "Text too long", TOO_MANY_NOTES: "Maximum number of messages reached (100)",
       RESET_FAILED: "Incorrect details. Check your username and your love's password", RESET_LIMIT: "Too many attempts, try again tomorrow", WEAK_PASSWORD: "New password: at least 8 characters",
@@ -427,5 +445,17 @@ export function T(key, vars = {}, g = {}) {
 }
 export function errText(code) {
   return gtx(S[current].E[code] ?? S.ar.E[code]);
+}
+// كلمة «يوم» حسب العدد: 3–10 أيام، 11–99 يوماً، 100 يوم…
+export function dayWord(n) {
+  n = Math.abs(Number(n) || 0);
+  if (current === "fr") return n <= 1 ? "jour" : "jours";
+  if (current === "en") return n === 1 ? "day" : "days";
+  const r = n % 100;
+  if (n === 1) return "يوم";
+  if (n === 2) return "يومان";
+  if (r >= 3 && r <= 10) return "أيام";
+  if (r >= 11) return "يوماً";
+  return "يوم";
 }
 export function errCodes() { return Object.keys(S.ar.E); }

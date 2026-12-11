@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY } from "./config.js";
-import { T, getLang, setLang, applyDir, errText, errCodes, LANGS, setGenders, gtx, READY_NOTES } from "./i18n.js";
+import { T, getLang, setLang, applyDir, errText, errCodes, LANGS, setGenders, gtx, READY_NOTES, dayWord } from "./i18n.js";
 applyDir();
 
 // 🎨 ألوان التطبيق حسب جنس المستخدم (تُحفظ لتظهر فوراً عند الفتح)
@@ -198,6 +198,24 @@ function renderAuth(mode = "login") {
   };
 }
 
+// ---------- 🙂 الصورة الشخصية ----------
+const AV_EMOJI = ["😎", "🦁", "🐻", "🐼", "🦊", "🐯", "🌸", "🌙", "⭐", "🔥", "💎", "👑"];
+// صورة صغيرة 160×160 (قص مربع من الوسط) لتكون خفيفة
+async function smallPhoto(file) {
+  const img = await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file);
+    const i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = rej;
+    i.src = u;
+  });
+  const S = 160, c = document.createElement("canvas");
+  c.width = c.height = S;
+  const side = Math.min(img.width, img.height);
+  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+  return c.toDataURL("image/jpeg", 0.8);
+}
+
 // ---------- الجنس ----------
 function genderPicker(cur) {
   return `<div class="gender-picker" role="group">
@@ -365,22 +383,156 @@ function renderWaName() {
 }
 
 // ---------- الواجهة الرئيسية ----------
+// ---------- الواجهة الرئيسية: 4 نوافذ + الإعدادات من أيقونة أعلى الشاشة ----------
+let lastT = null;          // آخر حالة لليوم (تُستعمل للنقاط الحمراء ونافذة «نحن»)
+let selRound = null;       // الجولة المعروضة في «اليوم»
+let selManual = false;     // هل اختارها المستخدم بنفسه؟
+
+function avatarHtml(emoji, img, name, cls = "") {
+  if (img && /^data:image\/(jpeg|png|webp);base64,/.test(img)) return `<span class="av ${cls}"><img src="${esc(img)}" alt=""></span>`;
+  if (emoji) return `<span class="av ${cls}">${esc(emoji)}</span>`;
+  return `<span class="av ${cls} av-letter">${esc((name || "?").slice(0, 1).toUpperCase())}</span>`;
+}
+
+function coupleChip() {
+  const pa = lastT?.partner_avatar ?? state.couple.partner_avatar;
+  const pi = lastT?.partner_avatar_img ?? state.couple.partner_avatar_img;
+  return `<span class="couple-chip" dir="ltr">
+    ${avatarHtml(state.me.avatar, state.me.avatar_img, state.me.username)}
+    <span class="pulse">${heartIc}</span>
+    ${avatarHtml(pa, pi, state.couple.partner_username)}
+  </span>`;
+}
+
 function renderMain() {
+  const navBtn = (t, ic, label) =>
+    `<button data-t="${t}" class="${tab === t ? "on" : ""}">${icon(ic)}${label}<i class="dot" hidden></i></button>`;
   app.innerHTML = `
     <div class="header">
       ${brand}
-      <span class="couple-chip" dir="ltr">@${esc(state.me.username)} ${heartIc} @${esc(state.couple.partner_username)}</span>
+      <div class="header-end">
+        ${coupleChip()}
+        <button class="icon-btn ${tab === "settings" ? "on" : ""}" id="gear" aria-label="${T("navSettings")}">${icon("sliders")}</button>
+      </div>
     </div>
+    <div id="ptr" class="ptr">${icon("refresh")}</div>
     <div id="view"><div class="spinner"></div></div>
     <nav class="bottom">
-      <button data-t="today" class="${tab === "today" ? "on" : ""}">${icon("sun")}${T("navToday")}</button>
-      <button data-t="comfort" class="${tab === "comfort" ? "on" : ""}">${icon("mail")}${T("navComfort")}</button>
-      <button data-t="archive" class="${tab === "archive" ? "on" : ""}">${icon("book")}${T("navArchive")}</button>
-      <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${icon("sliders")}${T("navSettings")}</button>
+      ${navBtn("today", "sun", T("navToday"))}
+      ${navBtn("us", "trophy", T("navUs"))}
+      ${navBtn("comfort", "mail", T("navComfort"))}
+      ${navBtn("archive", "book", T("navArchive"))}
     </nav>`;
   app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; comfortPick = null; renderMain(); }));
-  ({ today: viewToday, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
+  $("#gear").onclick = () => { tab = "settings"; renderMain(); };
+  updateDots();
+  ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
 }
+
+// تحميل حالة اليوم مرة واحدة لكل عرض
+async function loadToday() {
+  const t = await rpc("today_state");
+  if (!t) return null;
+  t._loadedAt = Date.now();
+  lastT = t;
+  clearBadge();
+  // الشريك قد يغيّر جنسه أو صورته في أي وقت
+  if (t.partner_gender !== state.couple.partner_gender || t.gender !== state.me.gender) {
+    state.couple.partner_gender = t.partner_gender; state.me.gender = t.gender;
+    setGenders(t.gender, t.partner_gender); applyTheme(t.gender);
+  }
+  state.couple.partner_avatar = t.partner_avatar; state.couple.partner_avatar_img = t.partner_avatar_img;
+  const chip = document.querySelector(".couple-chip");
+  if (chip) chip.outerHTML = coupleChip();
+  updateDots();
+  return t;
+}
+
+// ---------- 🔴 النقاط الحمراء على النوافذ ----------
+const seen = {
+  get(k) { try { return localStorage.getItem("ht_seen_" + k) || ""; } catch { return ""; } },
+  set(k, v) { try { localStorage.setItem("ht_seen_" + k, String(v)); } catch {} },
+};
+const roundDone = (r) => r.my_answer != null && r.my_sub && ["approved", "partner_approved"].includes(r.my_sub.status);
+const stepsLeft = (r) => (r.open ? (r.my_answer == null ? 1 : 0) + (r.my_sub && r.my_sub.status !== "rejected" ? 0 : 1) : 0);
+function prizeNeedsMe(t) {
+  const p = t.prize;
+  if (!p) return false;
+  if (t.blocked) return true;
+  if (p.i_won && ["awaiting_wish", "claimed"].includes(p.status)) return true;
+  if (!p.i_lost && p.p_status === "claimed" && p.loser_username) return true;
+  return false;
+}
+const prizeKey = (t) => (t.prize ? `${t.prize.id}:${t.prize.status}:${t.prize.p_status}` : "");
+function updateDots() {
+  const t = lastT;
+  if (!t || !document.querySelector("nav.bottom")) return;
+  const dot = {
+    today: t.blocked || prizeNeedsMe(t) || t.rounds.some((r) => stepsLeft(r) > 0),
+    us: !!t.prize && prizeKey(t) !== seen.get("prize"),
+    comfort: (t.comfort?.for_me || 0) > Number(seen.get("notes") || 0)
+          || (!!t.comfort?.partner_opened_at && t.comfort.partner_opened_at !== seen.get("opened")),
+    archive: false,
+  };
+  if (tab === "us" && t.prize) { seen.set("prize", prizeKey(t)); dot.us = false; }
+  if (tab === "comfort") {
+    seen.set("notes", t.comfort?.for_me || 0);
+    if (t.comfort?.partner_opened_at) seen.set("opened", t.comfort.partner_opened_at);
+    dot.comfort = false;
+  }
+  document.querySelectorAll("nav.bottom button").forEach((b) => {
+    const d = b.querySelector(".dot");
+    if (d) d.hidden = !dot[b.dataset.t] || b.classList.contains("on");
+  });
+}
+
+// ---------- 🎉 احتفال بالقلوب ----------
+function celebrate(n = 24) {
+  const box = document.createElement("div");
+  box.className = "hearts";
+  const set = document.documentElement.dataset.theme === "m" ? ["💙", "✨", "🔥", "💪"] : ["💖", "💕", "✨", "🌸"];
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement("span");
+    h.textContent = i % 3 === 0 ? "❤️" : set[i % set.length];
+    h.style.left = Math.random() * 100 + "%";
+    h.style.animationDelay = Math.random() * 0.6 + "s";
+    h.style.fontSize = 16 + Math.random() * 22 + "px";
+    h.style.setProperty("--dx", (Math.random() * 80 - 40) + "px");
+    box.appendChild(h);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3200);
+}
+const MILESTONES = [7, 30, 100, 180, 365, 500, 730, 1000];
+function checkCelebrations(t) {
+  t.rounds.forEach((r) => {
+    const both = roundDone(r) && r.partner_sub && ["approved", "partner_approved"].includes(r.partner_sub.status);
+    const k = `round_${t.day}_${r.slot}`;
+    if (both && !seen.get(k)) { seen.set(k, 1); setTimeout(() => celebrate(40), 300); }
+  });
+  const ms = MILESTONES.filter((m) => t.days_together >= m).pop();
+  if (ms && !seen.get("ms_" + ms)) { seen.set("ms_" + ms, 1); setTimeout(() => { celebrate(60); toast(T("msReached", { n: ms, dw: dayWord(ms) })); }, 600); }
+}
+
+// ---------- ⬇️ اسحب للتحديث ----------
+(function pullToRefresh() {
+  let y0 = null, dy = 0;
+  window.addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && document.getElementById("view") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  window.addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    const p = document.getElementById("ptr");
+    if (p) { p.style.transform = `translate(-50%, ${Math.min(dy, 110) - 50}px) rotate(${dy * 3}deg)`; p.classList.toggle("ready", dy > 80); }
+  }, { passive: true });
+  window.addEventListener("touchend", () => {
+    const p = document.getElementById("ptr");
+    if (p) { p.style.transform = ""; p.classList.remove("ready"); }
+    if (y0 != null && dy > 80 && state?.couple) {
+      ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
+    }
+    y0 = null; dy = 0;
+  });
+})();
 
 function subBadge(sub, mine = true) {
   if (!sub) return `<span class="badge wait">${icon("clock")} ${T("notDone")}</span>`;
@@ -405,16 +557,19 @@ function bindGenderCard() {
 }
 
 // بطاقة جولة واحدة (سؤال + مهمة). n = 1 أو 2
-function roundHtml(r, partner) {
+function roundHtml(r, partner, day) {
   const n = r.slot;
-  const head = `<div class="round-head fade-in"><span>${n === 1 ? "☀️" : "🌙"}</span>${T(n === 1 ? "round1" : "round2")}</div>`;
   if (!r.open) {
-    return head + `<div class="card fade-in round-locked">${icon("lock", "lg")}
+    return `<div class="card fade-in round-locked">${icon("lock", "lg")}
       <div><b>${T("round2Locked")}</b><p class="muted" style="margin:4px 0 0">${T("round2Hint")}</p></div></div>`;
   }
   const myDone = r.my_sub && r.my_sub.status !== "rejected";
-  return head + `
-    <div class="card fade-in">
+  // جواب الشريك يُكشف بحركة انقلاب أول مرة فقط
+  const flipKey = `flip_${day}_${n}`;
+  const flip = r.partner_answer != null && !seen.get(flipKey);
+  if (flip) seen.set(flipKey, 1);
+  return `
+    <div class="card fade-in" id="qcard${n}">
       <span class="label">${icon("chat")} ${T("question")}</span>
       <p class="big" style="margin-top:0">${esc(gtx(r.question.text))}</p>
       ${r.my_answer == null ? `
@@ -425,22 +580,22 @@ function roundHtml(r, partner) {
         <div class="reveal">
           <div class="bubble me"><small>${T("me")}</small>${esc(r.my_answer)}</div>
           ${r.partner_answer != null
-            ? `<div class="bubble them"><small dir="ltr">@${partner}</small>${esc(r.partner_answer)}</div>`
+            ? `<div class="bubble them ${flip ? "flip-in" : ""}"><small dir="ltr">@${partner}</small>${esc(r.partner_answer)}</div>`
             : `<div class="bubble them"><small dir="ltr">@${partner}</small><span class="locked">${icon("lock")} ${T("partnerLocked")}</span></div>`}
         </div>`}
     </div>
 
-    <div class="card fade-in">
+    <div class="card fade-in" id="tcard${n}">
       <span class="label">${icon("check")} ${T("yourTask")}</span>
       <p class="big" style="margin-top:0">${esc(gtx(r.task.text))}</p>
-      <div class="hint">${icon("info")}<span>${T("kind_" + r.task.kind)}${r.task.kind === "voice" && r.task.min_seconds > 2 ? T("minDuration", { n: r.task.min_seconds }) : ""}
-        ${T("screenshotHint")}</span></div>
+      ${!myDone ? `<div class="hint">${icon("info")}<span>${T("kind_" + r.task.kind)}${r.task.kind === "voice" && r.task.min_seconds > 2 ? T("minDuration", { n: r.task.min_seconds }) : ""}
+        ${T("screenshotHint")}</span></div>` : ""}
 
       <div class="status-line"><span>${T("me")}</span>${subBadge(r.my_sub)}</div>
       ${r.my_sub?.reason ? `<div class="reason">${esc(r.my_sub.reason)}</div>` : ""}
 
       ${!myDone ? `
-        <label class="upload">
+        <label class="upload" id="up${n}">
           <input type="file" id="shot${n}" accept="image/*">
           <span class="upload-zone">${icon("camera", "lg")} ${T("chooseShot")}</span>
         </label>
@@ -451,7 +606,7 @@ function roundHtml(r, partner) {
       <hr class="divider">
       <div class="status-line"><span dir="ltr">@${partner}</span>${subBadge(r.partner_sub, false)}</div>
       ${r.partner_task?.text
-        ? `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small>${esc(gtx(r.partner_task.text, state.couple.partner_gender, state.me.gender))}</div>`
+        ? `<div class="bubble them ${roundDone(r) ? "flip-in" : ""}" style="margin-top:10px"><small>${T("partnerTask")}</small>${esc(gtx(r.partner_task.text, state.couple.partner_gender, state.me.gender))}</div>`
         : `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small><span class="locked">${icon("lock")} ${T("partnerTaskLocked")}</span></div>`}
       ${r.partner_sub?.reason ? `<div class="reason">${esc(r.partner_sub.reason)}</div>` : ""}
       ${r.partner_sub?.status === "rejected" ? `
@@ -496,6 +651,7 @@ function bindRound(r) {
         throw new Error(body.error || error.message);
       }
       toast(data.approved ? T("taskOk") : T("taskNo") + (data.reason || ""));
+      if (data.approved) celebrate(22);
       viewToday();
     } catch (e) { toast(errMsg(e)); busy(verify, false); }
   };
@@ -530,131 +686,130 @@ function clearBadge() {
   try { navigator.clearAppBadge?.(); } catch {}
 }
 
+// 🎯 خطوتك التالية + دائرة التقدّم
+function nextStep(t) {
+  if (prizeNeedsMe(t)) return { label: T("nextPrize"), go: "#prizeCard" };
+  const order = t.rounds[1].open ? [t.rounds[1], t.rounds[0]] : [t.rounds[0]];
+  for (const r of order) {
+    const rn = T(r.slot === 1 ? "round1l" : "round2l");
+    if (r.my_answer == null) return { label: T("nextAnswer", { r: rn }), go: "#ans" + r.slot, round: r.slot };
+    if (!(r.my_sub && r.my_sub.status !== "rejected")) return { label: T("nextTask", { r: rn }), go: "#up" + r.slot, round: r.slot };
+  }
+  return null;
+}
+function progressHtml(t) {
+  const open = t.rounds.filter((r) => r.open);
+  const total = open.length * 2;
+  const done = total - open.reduce((a, r) => a + stepsLeft(r), 0);
+  const pct = total ? done / total : 0;
+  const C = 2 * Math.PI * 26;
+  const ns = nextStep(t);
+  return `<div class="card fade-in next-card">
+    <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="26" class="ring-bg"/>
+      <circle cx="32" cy="32" r="26" class="ring-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/>
+      <text x="32" y="37" text-anchor="middle">${done}/${total}</text>
+    </svg>
+    <div class="next-body">
+      ${ns ? `<small class="muted">${T("nextTitle")}</small>
+              <b>${ns.label}</b>
+              <button class="small" id="nextBtn" data-go="${ns.go}" data-round="${ns.round || ""}">${T("go")} ${icon("send")}</button>`
+           : `<b>${T("allDone")}</b>${!t.rounds[1].open ? `<small class="muted">${T("allDoneWait")}</small>` : ""}`}
+    </div>
+  </div>`;
+}
+
 async function viewToday() {
   const view = document.getElementById("view");
   let t;
-  try { t = await rpc("today_state"); if (t) t._loadedAt = Date.now(); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
+  try { t = await loadToday(); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
   if (!t) return route();
-  clearBadge();
-  // الشريك قد يغيّر جنسه في أي وقت
-  if (t.partner_gender !== state.couple.partner_gender || t.gender !== state.me.gender) {
-    state.couple.partner_gender = t.partner_gender; state.me.gender = t.gender;
-    setGenders(t.gender, t.partner_gender); applyTheme(t.gender);
-  }
   const partner = esc(state.couple.partner_username);
-  const prizeHtml = prizeCard(t, partner);
 
   // الخاسر محجوب حتى ينفّذ طلب الفائز
   if (t.blocked) {
-    view.innerHTML = genderCard() + wakeCard(t, partner) + prizeHtml + `<button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
-    $("#refresh").onclick = viewToday;
+    view.innerHTML = genderCard() + progressHtml(t) + prizeCard(t, partner);
     bindPrize(t);
-    bindWake(t);
     bindGenderCard();
+    bindNext();
     return;
   }
 
-  // بعد 22:00 تظهر الجولة الثانية أولاً
-  const rounds = [...t.rounds];
-  if (rounds[1].open) rounds.reverse();
+  // الجولة المعروضة: الثانية بعد 22:00، وإلا الأولى (أو ما اختاره المستخدم)
+  if (!selManual || !selRound) selRound = t.rounds[1].open ? 2 : 1;
+  const seg = t.rounds.map((r) => `
+    <button data-round="${r.slot}" class="${selRound === r.slot ? "on" : ""}">
+      ${r.slot === 1 ? "☀️" : "🌙"} ${T(r.slot === 1 ? "round1" : "round2")}
+      ${!r.open ? icon("lock") : roundDone(r) ? `<span class="seg-ok">✓</span>` : stepsLeft(r) ? `<i class="seg-dot"></i>` : ""}
+    </button>`).join("");
 
-  view.innerHTML = genderCard() + notifCard() + wakeCard(t, partner) + prizeHtml + `
-    <div class="stats fade-in">
-      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>${T("streak")}</span></div></div>
-      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>${T("daysTogether")}</span></div></div>
-    </div>
-    ${rounds.map((r) => roundHtml(r, partner)).join("")}
-    ${weekCard(t, partner)}
-    <button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
+  view.innerHTML = genderCard() + notifCard() + progressHtml(t)
+    + (prizeNeedsMe(t) ? prizeCard(t, partner) : "")
+    + `<div class="seg fade-in" role="tablist">${seg}</div>`
+    + roundHtml(t.rounds[selRound - 1], partner, t.day);
 
-  $("#refresh").onclick = viewToday;
-  bindPrize(t);
-  bindWake(t);
+  if (prizeNeedsMe(t)) bindPrize(t);
   bindGenderCard();
   bindNotifCard();
-  t.rounds.forEach(bindRound);
+  bindRound(t.rounds[selRound - 1]);
+  bindNext();
+  app.querySelectorAll(".seg [data-round]").forEach((b) => (b.onclick = () => { selRound = Number(b.dataset.round); selManual = true; viewToday(); }));
+  checkCelebrations(t);
 }
 
-
-// ---------- الاستيقاظ ☀️ ----------
-const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-let wakeTimer = null;
-
-function wakeCard(t, partner) {
-  const w = t.wake;
-  // الدقيقة الحالية بتوقيت الخادم + الوقت المنقضي منذ التحميل
-  const m = w.minute + Math.floor((Date.now() - (t._loadedAt || Date.now())) / 60000);
-  const name = state.me.wa_name || "@" + state.couple.partner_username;
-  const label = T("wakeLabel", { sep: /^[\u0600-\u06FF]/.test(name) ? "" : " ", name: esc(name) });
-  let main = "";
-
-  if (w.me) {
-    const r = w.me.late === 0
-      ? `<span class="badge ok">${icon("check")} ${T("wakeOnTime")}</span>`
-      : w.me.penalty
-        ? `<span class="badge bad">${icon("x")} ${T("wakeLatePen", { late: w.me.late, pen: w.me.penalty })}</span>`
-        : `<span class="badge wait">${icon("clock")} ${T("wakeLateBank", { late: w.me.late })}</span>`;
-    main = `<div class="status-line" style="margin-top:0"><span class="big">${T("wokeAt", { t: w.me.time })}</span></div><div style="margin-top:8px">${r}</div>`;
-  } else if (m >= 720) {
-    main = `<p class="big" style="margin:0">${T("missedWake")}</p><span class="badge bad" style="margin-top:8px">${icon("x")} ${T("minus10")}</span>`;
-  } else {
-    let status;
-    if (m < 420) status = T("wakeAt7");
-    else if (m < 435) status = T("minutesLeft", { n: 435 - m });
-    else {
-      const late = m - 435 + 1;
-      status = late <= w.bank ? T("lateWithBank", { late, bank: w.bank }) : T("lateNoBank", { late, bank: w.bank });
-    }
-    main = `
-      <p class="muted" style="margin:0 0 12px" id="wakeStatus">${status}</p>
-      <button id="wakeBtn" ${m < 300 ? "disabled" : ""}>${icon("sun")} ${label}</button>`;
-  }
-
-  const p = w.partner
-    ? `<span class="badge ok">${icon("check")} ${T("partnerWoke", { t: w.partner.time })}</span>`
-    : `<span class="badge wait">${icon("clock")} ${T("partnerNotWoke")}</span>`;
-
-  return `
-    <div class="card fade-in" id="wakeCard">
-      <div class="status-line" style="margin:0 0 10px">
-        <span class="label" style="margin:0">${icon("alarm")} ${T("wake")}</span>
-        <span class="badge wait">${T("bank", { n: w.bank })}</span>
-      </div>
-      ${main}
-      <hr class="divider">
-      <div class="status-line"><span dir="ltr">@${partner}</span>${p}</div>
-    </div>`;
+// يعيد رسم النافذة الحالية
+function refreshTab() {
+  ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
 }
 
-function bindWake(t) {
-  clearInterval(wakeTimer);
-  const btn = $("#wakeBtn");
-  if (btn) btn.onclick = async () => {
-    busy(btn, true);
-    try {
-      const r = await rpc("wake_checkin");
-      toast(r.late === 0 ? T("toastWakeOk") : r.penalty ? T("toastWakePen", { late: r.late }) : T("toastWakeBank", { late: r.late }));
-      viewToday();
-    } catch (e) { toast(errMsg(e)); busy(btn, false); }
+function bindNext() {
+  const b = $("#nextBtn");
+  if (!b) return;
+  b.onclick = () => {
+    const go = () => {
+      const el = document.querySelector(b.dataset.go);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("pulse-once");
+      setTimeout(() => el.classList.remove("pulse-once"), 1200);
+      if (el.tagName === "TEXTAREA") setTimeout(() => el.focus(), 350);
+    };
+    const r = Number(b.dataset.round);
+    if (r && r !== selRound) { selRound = r; selManual = true; viewToday().then(go); } else go();
   };
-  // تحديث العدّاد كل 30 ثانية
-  if (!t.wake.me && t.wake.minute < 720) {
-    wakeTimer = setInterval(() => {
-      const card = document.getElementById("wakeCard");
-      if (!card) return clearInterval(wakeTimer);
-      if (btn && btn.disabled && btn.textContent === "...") return;
-      card.outerHTML = wakeCard(t, esc(state.couple.partner_username));
-      bindWake(t);
-    }, 30000);
-  }
 }
 
-// ---------- المنبّه ⏰ ----------
-function b64uToBytes(s) {
-  const pad = "=".repeat((4 - (s.length % 4)) % 4);
-  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+// ---------- 🏆 نافذة «نحن» ----------
+function milestonesHtml(days) {
+  const next = MILESTONES.find((m) => m > days);
+  const prev = [...MILESTONES].reverse().find((m) => m <= days) || 0;
+  const pct = next ? Math.round(((days - prev) / (next - prev)) * 100) : 100;
+  return `<div class="card fade-in">
+    <span class="label">${icon("trophy")} ${T("milestones")}</span>
+    <div class="ms-row">${MILESTONES.slice(0, 6).map((m) => `<span class="ms ${days >= m ? "on" : ""}"><b>${m}</b><small>${dayWord(m)}</small></span>`).join("")}</div>
+    ${next ? `<div class="bar"><i style="width:${pct}%"></i></div>
+      <p class="muted" style="margin:8px 0 0">${T("msNext", { n: next - days, dw: dayWord(next - days), m: next, mw: dayWord(next) })}</p>` : ""}
+  </div>`;
 }
+
+async function viewUs() {
+  const view = document.getElementById("view");
+  let t;
+  try { t = await loadToday(); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
+  if (!t) return route();
+  const partner = esc(state.couple.partner_username);
+  view.innerHTML = `
+    <div class="stats fade-in">
+      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>${T("streak")}</span></div></div>
+      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>${T("daysTogether", { dw: dayWord(t.days_together) })}</span></div></div>
+    </div>
+    ${prizeCard(t, partner)}
+    ${weekCard(t, partner)}
+    ${milestonesHtml(t.days_together)}`;
+  bindPrize(t);
+  checkCelebrations(t);
+}
+
 
 async function enablePush() {
   if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.startsWith("YOUR")) throw new Error("NO_VAPID");
@@ -669,30 +824,6 @@ async function enablePush() {
 }
 
 // ملف تقويم بمنبّه يومي 07:00 و07:10 (احتياطي يعمل على كل الهواتف)
-function downloadAlarmIcs() {
-  const d = new Date(Date.now() + 86400000);
-  const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-  const ics = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HT//Wake//AR", "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:ht-wake-${crypto.randomUUID()}@ht`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART:${ymd}T070000Z`, // نواكشوط = UTC
-    "DURATION:PT15M",
-    "RRULE:FREQ=DAILY",
-    `SUMMARY:${T("icsSummary")}`,
-    `DESCRIPTION:${T("icsDesc")}`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${T("icsA1")}`, "TRIGGER:PT0M", "END:VALARM",
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${T("icsA2")}`, "TRIGGER:PT10M", "END:VALARM",
-    "END:VEVENT", "END:VCALENDAR",
-  ].join("\r\n");
-  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = "HT-wake-alarm.ics";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
 
 // ---------- جائزة الأسبوع 🏆 ----------
 function weekCard(t, partner) {
@@ -701,7 +832,7 @@ function weekCard(t, partner) {
   const box = (who, s) => `
     <div class="score">
       <div class="who" dir="auto">${who}</div>
-      <div class="pts">${s.score} <small>${T("pts")}</small></div>
+      <div class="pts"><span dir="ltr">${s.score < 0 ? "−" + Math.abs(s.score) : s.score}</span> <small>${T("pts")}</small></div>
       <div class="muted" style="font-size:12.5px">${T("tasksOf", { a: s.tasks, b: w.required })}</div>
       <div class="bar"><i style="width:${Math.round((s.score / max) * 100)}%"></i></div>
     </div>`;
@@ -785,7 +916,7 @@ function prizeCard(t, partner) {
     }
   }
 
-  return `<div class="card accent fade-in">
+  return `<div class="card accent fade-in" id="prizeCard">
     <span class="label">${icon("trophy")} ${T("weekResult")}</span>
     ${wishPart}${wishPart && punPart ? `<hr class="divider" style="margin:16px 0">` : ""}${punPart}
   </div>`;
@@ -798,7 +929,7 @@ function bindPrize(t) {
     const b = $(sel);
     if (b) b.onclick = async () => {
       busy(b, true);
-      try { await fn(); if (okMsg) toast(okMsg); viewToday(); }
+      try { await fn(); if (okMsg) toast(okMsg); refreshTab(); }
       catch (e) { if (e.message !== "CANCELLED") toast(errMsg(e)); busy(b, false); }
     };
   };
@@ -939,14 +1070,23 @@ function viewSettings() {
       ${genderPicker(state.me.gender)}
     </div>
     <div class="card fade-in">
+      <span class="label">${heartIc} ${T("avatar")}</span>
+      <div class="av-current">${avatarHtml(state.me.avatar, state.me.avatar_img, state.me.username, "av-lg")}
+        <p class="muted" style="margin:0">${T("pickEmoji")}</p></div>
+      <div class="emoji-grid">${AV_EMOJI.map((e) => `<button type="button" data-av="${e}" class="${state.me.avatar === e && !state.me.avatar_img ? "on" : ""}">${e}</button>`).join("")}</div>
+      <div class="row" style="margin-top:12px">
+        <label class="btn-file">${icon("camera")} ${T("uploadPhoto")}<input type="file" id="avFile" accept="image/*" hidden></label>
+        ${state.me.avatar_img ? `<button class="ghost" id="avDel">${T("removePhoto")}</button>` : ""}
+      </div>
+    </div>
+    <div class="card fade-in">
       <span class="label">${icon("chat")} ${T("whatsapp")}</span>
       ${waNameForm(state.me.wa_name)}
     </div>
     <div class="card fade-in">
-      <span class="label">${icon("alarm")} ${T("alarm")}</span>
+      <span class="label">${icon("bell")} ${T("alarm")}</span>
       <p class="muted" style="margin-top:0">${T("alarmDesc")}</p>
       <button id="pushBtn">${icon("bell")} ${"Notification" in window && Notification.permission === "granted" ? T("pushOn") : T("pushEnable")}</button>
-      <button class="ghost" id="icsBtn" style="margin-top:10px">${icon("calendar")} ${T("addCalendar")}</button>
       <div class="hint">${icon("info")}<span>${T("alarmHint")}</span></div>
     </div>
     <div class="card fade-in">
@@ -967,6 +1107,21 @@ function viewSettings() {
   bindGenderPicker(async (g) => {
     try { await saveGender(g); toast(T("genderSaved")); viewSettings(); } catch (e) { toast(errMsg(e)); }
   });
+  const saveAv = async (emoji, img) => {
+    try {
+      await rpc("set_avatar", { emoji, img });
+      state.me.avatar = emoji; state.me.avatar_img = img;
+      toast(T("avatarSaved"));
+      renderMain();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  app.querySelectorAll("[data-av]").forEach((b) => (b.onclick = () => saveAv(b.dataset.av, null)));
+  $("#avFile").onchange = async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { await saveAv(state.me.avatar, await smallPhoto(f)); } catch { toast(T("imgError")); }
+  };
+  if ($("#avDel")) $("#avDel").onclick = () => saveAv(state.me.avatar, null);
   $("#logout").onclick = logout;
   const pushBtn = $("#pushBtn");
   pushBtn.onclick = async () => {
@@ -974,7 +1129,6 @@ function viewSettings() {
     try { await enablePush(); toast(T("pushEnabled")); viewSettings(); }
     catch (e) { toast(errMsg(e)); busy(pushBtn, false); }
   };
-  $("#icsBtn").onclick = downloadAlarmIcs;
   $("#unpair").onclick = async () => {
     if (!confirm(T("unpairConfirm"))) return;
     try { await rpc("unpair"); tab = "today"; route(); } catch (e) { toast(errMsg(e)); }
