@@ -126,6 +126,7 @@ async function route() {
   }
   if (!state.couple) return renderPair();
   if (!state.me.wa_name) return renderWaName();
+  syncPush();
   return renderMain();
 }
 
@@ -818,16 +819,36 @@ async function viewUs() {
 }
 
 
+function b64uToBytes(s) {
+  s = String(s).trim().replace(/=+$/, "");
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
 async function enablePush() {
   if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.startsWith("YOUR")) throw new Error("NO_VAPID");
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("PUSH_UNSUPPORTED");
   const perm = await Notification.requestPermission();
   if (perm !== "granted") throw new Error("PUSH_DENIED");
   const reg = await navigator.serviceWorker.ready;
+  const key = b64uToBytes(VAPID_PUBLIC_KEY);
   let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(VAPID_PUBLIC_KEY) });
+  // اشتراك قديم بمفتاح مختلف (بعد تغيير المفاتيح): نلغيه ونشترك من جديد
+  const old = sub?.options?.applicationServerKey;
+  if (sub && old && !sameBytes(new Uint8Array(old), key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const j = sub.toJSON();
   await rpc("save_push", { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+}
+
+// عند كل فتح: إذا كانت الإشعارات مسموحة، نتأكد بهدوء أن الاشتراك صالح ومحفوظ
+async function syncPush() {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+    await enablePush();
+  } catch {}
 }
 
 // ملف تقويم بمنبّه يومي 07:00 و07:10 (احتياطي يعمل على كل الهواتف)

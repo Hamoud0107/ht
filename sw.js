@@ -1,5 +1,5 @@
 // يحفظ ملفات التطبيق ليفتح بسرعة. طلبات Supabase لا تُحفظ أبداً.
-const CACHE = "ht-v12";
+const CACHE = "ht-v13";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "i18n.js", "config.js", "manifest.json",
   "icon-192.png", "icon-512.png", "icon-180.png"];
 
@@ -19,7 +19,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // الشبكة أولاً، والنسخة المحفوظة عند انقطاع الإنترنت
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })   // يتحقق دائماً من وجود نسخة جديدة
       .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request))
   );
