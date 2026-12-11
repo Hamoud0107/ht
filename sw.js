@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق ليفتح بسرعة. طلبات Supabase لا تُحفظ أبداً.
-const CACHE = "ht-v4";
-const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.json",
+const CACHE = "ht-v6";
+const SHELL = ["./", "index.html", "styles.css", "app.js", "i18n.js", "config.js", "manifest.json",
   "icon-192.png", "icon-512.png", "icon-180.png"];
 
 self.addEventListener("install", (e) => {

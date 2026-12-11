@@ -241,3 +241,11 @@ nav.bottom button.on .ic { color: var(--rose); }
 }
 .option input { accent-color: var(--rose); width: 18px; height: 18px; flex: none; margin: 0; }
 .option:has(input:checked) { border-color: var(--rose); background: rgba(244, 63, 94, .1); }
+
+/* ---- اختيار اللغة ---- */
+.lang-picker{display:flex;gap:6px;justify-content:center;margin:0 0 12px}
+.lang-picker button{width:auto;flex:1;max-width:120px;padding:8px 10px;font-size:13.5px;background:transparent;color:var(--text-2);border:1px solid var(--border-strong);box-shadow:none}
+.lang-picker button.on{background:var(--grad);color:#fff;border-color:transparent}
+.card .lang-picker{justify-content:stretch;margin:0}
+.card .lang-picker button{max-width:none}
+.bubble, .big, textarea { unicode-bidi: plaintext; text-align: start; }

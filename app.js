@@ -1,5 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY } from "./config.js";
+import { T, getLang, setLang, applyDir, errText, errCodes, LANGS } from "./i18n.js";
+applyDir();
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById("app");
@@ -14,6 +16,7 @@ const $ = (sel) => app.querySelector(sel);
 
 // أيقونات خطية (بدل الإيموجي في الواجهة)
 const P = {
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
@@ -47,44 +50,35 @@ function toast(msg) {
   toast._t = setTimeout(() => t.classList.remove("show"), 3200);
 }
 
-const ERRORS = {
-  AUTH: "يجب تسجيل الدخول",
-  USER_NOT_FOUND: "لا يوجد مستخدم بهذا الاسم",
-  SELF: "لا يمكنك إرسال طلب لنفسك 😄",
-  YOU_PAIRED: "أنت مقترن بالفعل",
-  THEY_PAIRED: "هذا الشخص مقترن بشخص آخر",
-  ALREADY_SENT: "أرسلت له طلباً من قبل، انتظر رده",
-  COOLDOWN: "رفض طلبك مؤخراً، يمكنك المحاولة بعد 3 أيام",
-  NOT_FOUND: "لم يعد هذا الطلب موجوداً",
-  NOT_PAIRED: "يجب أن تكون مقترناً أولاً",
-  BAD_NAME: "اكتب الاسم كما يظهر في واتساب",
-  EMPTY: "اكتب جوابك أولاً",
-  NO_WA_NAME: "اكتب اسم حبيبك في واتساب من الإعدادات أولاً",
-  ALREADY_DONE: "أنجزت مهمة اليوم بالفعل ✅",
-  TOO_MANY: "حاولت كثيراً اليوم. اطلب من حبيبك أن يقبلها ❤️",
-  TOO_BIG: "الصورة كبيرة جداً",
-  NO_IMAGE: "اختر لقطة الشاشة أولاً",
-  SERVER: "حدث خطأ، حاول مرة أخرى",
-  AI_BUSY: "الذكاء الاصطناعي مشغول الآن عند Google، حاول بعد دقيقة 🙏",
-  BLOCKED: "نفّذ طلب الفائز أولاً 🏆",
-  BAD_WISH: "اكتب طلبك (300 حرف على الأكثر)",
-  TOO_EARLY: "زر الاستيقاظ يفتح الساعة 05:00",
-  TOO_LATE: "انتهى وقت الاستيقاظ لهذا اليوم (الظهر)",
-  ALREADY_WOKE: "ضغطت زر الاستيقاظ اليوم بالفعل ☀️",
-  BAD_SUB: "تعذّر تفعيل الإشعارات",
-  PUSH_UNSUPPORTED: "على الآيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً (iOS 16.4 أو أحدث) ثم افتحه من الأيقونة",
-  PUSH_DENIED: "الإشعارات مرفوضة. فعّلها من إعدادات الهاتف لهذا التطبيق",
-  NO_VAPID: "مفتاح الإشعارات غير موضوع في config.js (راجع الدليل)",
-};
 function errMsg(e) {
   const m = String(e?.message || e?.error || e || "");
-  if (/^[\u0600-\u06FF]/.test(m)) return m; // رسالة عربية جاهزة
-  const key = Object.keys(ERRORS).find((k) => m.includes(k));
-  if (key) return ERRORS[key];
-  if (m.includes("Invalid login")) return "اسم المستخدم أو كلمة المرور غير صحيحة";
-  if (m.includes("Password should") || m.includes("password")) return "كلمة المرور ضعيفة أو قصيرة (8 أحرف على الأقل)";
-  if (m.includes("rate limit") || m.includes("Too many")) return "محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة";
-  return "حدث خطأ: " + m;
+  if (e?.userFacing) return m; // رسالة جاهزة للمستخدم
+  const key = errCodes().find((k) => m.includes(k));
+  if (key) return errText(key);
+  if (m.includes("Invalid login")) return T("invalidLogin");
+  if (m.includes("Password should") || m.includes("password")) return T("weakPassword");
+  if (m.includes("rate limit") || m.includes("Too many")) return T("rateLimit");
+  return T("errPrefix") + m;
+}
+const uerr = (msg) => Object.assign(new Error(msg), { userFacing: true });
+
+// ---------- اختيار اللغة ----------
+function langPicker() {
+  return `<div class="lang-picker" role="group" aria-label="${T("language")}">
+    ${LANGS.map((l) => `<button type="button" class="${l.code === getLang() ? "on" : ""}" data-lang="${l.code}">${l.label}</button>`).join("")}
+  </div>`;
+}
+function bindLangPicker(after) {
+  app.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = async () => {
+    setLang(b.dataset.lang);
+    if (state?.me) { try { await rpc("set_lang", { l: b.dataset.lang }); state.me.lang = b.dataset.lang; } catch {} }
+    updateSplashText();
+    after();
+  }));
+}
+function updateSplashText() {
+  const d = document.querySelector("#splash .dedication");
+  if (d) d.textContent = T("dedication");
 }
 
 async function rpc(name, args) {
@@ -102,13 +96,15 @@ function busy(btn, on, label) {
 // ---------- التوجيه ----------
 async function route() {
   if (SUPABASE_URL.includes("YOUR-PROJECT")) {
-    app.innerHTML = `<div class="card center" style="margin-top:40px"><p class="big">⚙️ التطبيق غير مربوط بعد</p><p class="muted">ضع رابط مشروع Supabase ومفتاحه في ملف config.js (راجع ملف الشرح README).</p></div>`;
+    app.innerHTML = `<div class="card center" style="margin-top:40px"><p class="big">${T("notConfiguredTitle")}</p><p class="muted">${T("notConfiguredBody")}</p></div>`;
     return;
   }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return renderAuth();
   try {
     state = await rpc("my_state");
+    // لغة الحساب هي المرجع (تتبع المستخدم على كل أجهزته)
+    if (state.me?.lang && state.me.lang !== getLang()) { setLang(state.me.lang); updateSplashText(); }
   } catch (e) {
     toast(errMsg(e));
     return renderAuth();
@@ -121,58 +117,61 @@ async function route() {
 // ---------- تسجيل الدخول / إنشاء حساب ----------
 function renderAuth(mode = "login") {
   app.innerHTML = `
+    ${langPicker()}
     <div class="auth-hero fade-in">
       <img src="icon-192.png" alt="">
       <h1>H❤️‍🔥❤️❤️‍🔥T</h1>
-      <p>سؤال ومهمة كل يوم، لحبيبين</p>
+      <p>${T("tagline")}</p>
     </div>
     <div class="tabs">
-      <button data-m="login" class="${mode === "login" ? "on" : ""}">تسجيل الدخول</button>
-      <button data-m="signup" class="${mode === "signup" ? "on" : ""}">حساب جديد</button>
+      <button data-m="login" class="${mode === "login" ? "on" : ""}">${T("login")}</button>
+      <button data-m="signup" class="${mode === "signup" ? "on" : ""}">${T("signup")}</button>
     </div>
     <form class="card" id="authForm">
       <div class="field">
-        <label class="label">اسم المستخدم</label>
+        <label class="label">${T("username")}</label>
         <input id="u" autocomplete="username" autocapitalize="none" dir="ltr" placeholder="hamoud" required>
-        ${mode === "signup" ? `<div class="muted" style="margin-top:4px">حروف إنجليزية صغيرة وأرقام و _ فقط (3 إلى 20)</div>` : ""}
+        ${mode === "signup" ? `<div class="muted" style="margin-top:4px">${T("usernameHint")}</div>` : ""}
       </div>
       <div class="field">
-        <label class="label">كلمة المرور</label>
+        <label class="label">${T("password")}</label>
         <input id="p" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" dir="ltr" required minlength="${mode === "signup" ? 8 : 6}">
-        ${mode === "signup" ? `<div class="muted" style="margin-top:4px">8 أحرف على الأقل</div>` : ""}
+        ${mode === "signup" ? `<div class="muted" style="margin-top:4px">${T("passwordHint")}</div>` : ""}
       </div>
-      <button id="go">${mode === "signup" ? "إنشاء الحساب" : "دخول"}</button>
+      <button id="go">${mode === "signup" ? T("createAccount") : T("enter")}</button>
     </form>`;
 
   app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => renderAuth(b.dataset.m)));
+  bindLangPicker(() => renderAuth(mode));
 
   $("#authForm").onsubmit = async (ev) => {
     ev.preventDefault();
     const username = $("#u").value.trim().toLowerCase();
     const password = $("#p").value;
     const btn = $("#go");
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return toast("اسم المستخدم: حروف إنجليزية صغيرة وأرقام و _ فقط");
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return toast(T("badUsername"));
     busy(btn, true);
     try {
       const email = `${username}@${EMAIL_DOMAIN}`;
       if (mode === "signup") {
-        if (!(await rpc("username_available", { u: username }))) throw new Error("اسم المستخدم مأخوذ، اختر غيره");
+        if (!(await rpc("username_available", { u: username }))) throw uerr(T("usernameTaken"));
         const { error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
         if (error) throw error;
         // إذا كان تأكيد البريد مفعّلاً في Supabase فلن تُنشأ جلسة
         const { data: { session } } = await sb.auth.getSession();
         if (!session) {
           const { error: e2 } = await sb.auth.signInWithPassword({ email, password });
-          if (e2) throw new Error("عطّل خيار Confirm email في Supabase (راجع ملف الشرح)");
+          if (e2) throw uerr(T("disableConfirm"));
         }
-        toast("أهلاً بك 💞");
+        try { await rpc("set_lang", { l: getLang() }); } catch {}
+        toast(T("welcome"));
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
       route();
     } catch (e) {
-      toast(e.message?.startsWith("اسم") || e.message?.startsWith("عطّل") ? e.message : errMsg(e));
+      toast(errMsg(e));
       busy(btn, false);
     }
   };
@@ -184,38 +183,38 @@ function renderPair() {
   const out = state.outgoing || [];
   const av = (u) => `<span class="avatar">${esc(u[0] || "?")}</span>`;
   app.innerHTML = `
-    <div class="header">${brand}<button class="text small" id="logout">${icon("logout")} خروج</button></div>
+    <div class="header">${brand}<button class="text small" id="logout">${icon("logout")} ${T("logout")}</button></div>
     <div class="card fade-in">
-      <span class="label">${icon("user")} إضافة حبيبك</span>
-      <h2>أهلاً <span dir="ltr">@${esc(state.me.username)}</span></h2>
-      <p class="muted" style="margin-top:0">اكتب اسم المستخدم الخاص بحبيبك. سيصله طلب، وعندما يقبله تصبحان مقترنين.</p>
+      <span class="label">${icon("user")} ${T("addLove")}</span>
+      <h2>${T("hello")} <span dir="ltr">@${esc(state.me.username)}</span></h2>
+      <p class="muted" style="margin-top:0">${T("pairIntro")}</p>
       <form id="reqForm">
-        <div class="field"><input id="target" dir="ltr" autocapitalize="none" placeholder="اسم مستخدم حبيبك" required></div>
-        <button id="send">${icon("send")} إرسال الطلب</button>
+        <div class="field"><input id="target" dir="ltr" autocapitalize="none" placeholder="${T("partnerUsernamePh")}" required></div>
+        <button id="send">${icon("send")} ${T("sendRequest")}</button>
       </form>
-      <p class="muted" style="margin:14px 0 0">اسم المستخدم الخاص بك: <span class="code" dir="ltr">@${esc(state.me.username)}</span></p>
+      <p class="muted" style="margin:14px 0 0">${T("yourUsername")} <span class="code" dir="ltr">@${esc(state.me.username)}</span></p>
     </div>
 
-    ${inc.length ? `<div class="card fade-in"><span class="label">${heartIc} طلبات وصلتك</span>
+    ${inc.length ? `<div class="card fade-in"><span class="label">${heartIc} ${T("incoming")}</span>
       ${inc.map((r) => `
         <div class="list-item">
           <span class="who-line">${av(r.username)}<span dir="ltr">@${esc(r.username)}</span></span>
           <span class="row" style="flex:0 0 auto">
-            <button class="small" data-acc="${r.id}">قبول</button>
-            <button class="small ghost" data-rej="${r.id}">رفض</button>
+            <button class="small" data-acc="${r.id}">${T("accept")}</button>
+            <button class="small ghost" data-rej="${r.id}">${T("reject")}</button>
           </span>
         </div>`).join("")}
     </div>` : ""}
 
-    ${out.length ? `<div class="card fade-in"><span class="label">${icon("clock")} طلبات أرسلتها</span>
+    ${out.length ? `<div class="card fade-in"><span class="label">${icon("clock")} ${T("outgoing")}</span>
       ${out.map((r) => `
         <div class="list-item">
-          <span class="who-line">${av(r.username)}<span><span dir="ltr">@${esc(r.username)}</span><br><span class="badge wait">في الانتظار</span></span></span>
-          <button class="small ghost" data-can="${r.id}">إلغاء</button>
+          <span class="who-line">${av(r.username)}<span><span dir="ltr">@${esc(r.username)}</span><br><span class="badge wait">${T("waiting")}</span></span></span>
+          <button class="small ghost" data-can="${r.id}">${T("cancel")}</button>
         </div>`).join("")}
     </div>` : ""}
 
-    <button class="ghost" id="refresh">${icon("refresh")} تحديث</button>`;
+    <button class="ghost" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
 
   $("#logout").onclick = logout;
   $("#refresh").onclick = route;
@@ -225,7 +224,7 @@ function renderPair() {
     busy(btn, true);
     try {
       await rpc("send_pair_request", { target: $("#target").value.replace("@", "") });
-      toast("أُرسل الطلب 💌");
+      toast(T("requestSent"));
       route();
     } catch (e) { toast(errMsg(e)); busy(btn, false); }
   };
@@ -242,7 +241,7 @@ async function respond(btn, id, accept) {
   busy(btn, true);
   try {
     await rpc("respond_pair_request", { rid: Number(id), accept });
-    toast(accept ? "أصبحتما مقترنين 💞" : "تم الرفض");
+    toast(accept ? T("paired") : T("rejected"));
     route();
   } catch (e) { toast(errMsg(e)); busy(btn, false); }
 }
@@ -252,11 +251,11 @@ function waNameForm(current = "") {
   return `
     <form id="waForm">
       <div class="field">
-        <label class="label">اسم حبيبك كما يظهر في أعلى محادثة واتساب</label>
-        <input id="wa" value="${esc(current)}" placeholder="مثلاً: حبيبي ❤️" required maxlength="60">
-        <div class="hint">${icon("info")}<span>اكتبه تماماً كما هو محفوظ عندك، مع الإيموجي إن وُجد. يستعمله التطبيق ليتأكد أن لقطة الشاشة من محادثتكما.</span></div>
+        <label class="label">${T("waLabel")}</label>
+        <input id="wa" value="${esc(current)}" placeholder="${T("waPh")}" required maxlength="60">
+        <div class="hint">${icon("info")}<span>${T("waHint")}</span></div>
       </div>
-      <button id="saveWa">حفظ</button>
+      <button id="saveWa">${T("save")}</button>
     </form>`;
 }
 function bindWaForm(after) {
@@ -264,7 +263,7 @@ function bindWaForm(after) {
     ev.preventDefault();
     const btn = $("#saveWa");
     busy(btn, true);
-    try { await rpc("set_wa_name", { name: $("#wa").value }); toast("تم الحفظ ✅"); after(); }
+    try { await rpc("set_wa_name", { name: $("#wa").value }); toast(T("saved")); after(); }
     catch (e) { toast(errMsg(e)); busy(btn, false); }
   };
 }
@@ -272,8 +271,8 @@ function renderWaName() {
   app.innerHTML = `
     <div class="header">${brand}</div>
     <div class="card fade-in">
-      <span class="label">${heartIc} خطوة أخيرة</span>
-      <h2>أصبحت مقترناً بـ <span dir="ltr">@${esc(state.couple.partner_username)}</span> 💞</h2>
+      <span class="label">${heartIc} ${T("lastStep")}</span>
+      <h2>${T("nowPairedWith")} <span dir="ltr">@${esc(state.couple.partner_username)}</span> 💞</h2>
       ${waNameForm()}
     </div>`;
   bindWaForm(route);
@@ -288,27 +287,19 @@ function renderMain() {
     </div>
     <div id="view"><div class="spinner"></div></div>
     <nav class="bottom">
-      <button data-t="today" class="${tab === "today" ? "on" : ""}">${icon("sun")}اليوم</button>
-      <button data-t="archive" class="${tab === "archive" ? "on" : ""}">${icon("book")}ذكرياتنا</button>
-      <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${icon("sliders")}الإعدادات</button>
+      <button data-t="today" class="${tab === "today" ? "on" : ""}">${icon("sun")}${T("navToday")}</button>
+      <button data-t="archive" class="${tab === "archive" ? "on" : ""}">${icon("book")}${T("navArchive")}</button>
+      <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${icon("sliders")}${T("navSettings")}</button>
     </nav>`;
   app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderMain(); }));
   ({ today: viewToday, archive: viewArchive, settings: viewSettings })[tab]();
 }
 
-const KIND_HINT = {
-  text: "اكتبها نصاً في واتساب، لا برسالة صوتية.",
-  voice: "أرسلها رسالة صوتية في واتساب.",
-  photo: "أرسل الصورة في محادثة واتساب.",
-  link: "أرسل الرابط في محادثة واتساب.",
-  any: "أرسلها في واتساب بأي شكل.",
-};
-
 function subBadge(sub) {
-  if (!sub) return `<span class="badge wait">${icon("clock")} لم تُنجز بعد</span>`;
-  if (sub.status === "approved") return `<span class="badge ok">${icon("check")} مقبولة</span>`;
-  if (sub.status === "partner_approved") return `<span class="badge ok">${heartIc} قبلها الحبيب</span>`;
-  return `<span class="badge bad">${icon("x")} مرفوضة</span>`;
+  if (!sub) return `<span class="badge wait">${icon("clock")} ${T("notDone")}</span>`;
+  if (sub.status === "approved") return `<span class="badge ok">${icon("check")} ${T("approved")}</span>`;
+  if (sub.status === "partner_approved") return `<span class="badge ok">${heartIc} ${T("partnerApproved")}</span>`;
+  return `<span class="badge bad">${icon("x")} ${T("refused")}</span>`;
 }
 
 async function viewToday() {
@@ -322,7 +313,7 @@ async function viewToday() {
 
   // الخاسر محجوب حتى ينفّذ طلب الفائز
   if (t.blocked) {
-    view.innerHTML = wakeCard(t, partner) + prizeHtml + `<button class="text" id="refresh">${icon("refresh")} تحديث</button>`;
+    view.innerHTML = wakeCard(t, partner) + prizeHtml + `<button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
     $("#refresh").onclick = viewToday;
     bindPrize(t);
     bindWake(t);
@@ -331,55 +322,58 @@ async function viewToday() {
 
   view.innerHTML = wakeCard(t, partner) + prizeHtml + `
     <div class="stats fade-in">
-      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>أيام متتالية</span></div></div>
-      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>يوماً معاً هنا</span></div></div>
+      <div class="card stat"><span class="badge-ic amber">${icon("flame", "lg")}</span><div><b>${t.streak}</b><span>${T("streak")}</span></div></div>
+      <div class="card stat"><span class="badge-ic">${icon("calendar", "lg")}</span><div><b>${t.days_together}</b><span>${T("daysTogether")}</span></div></div>
     </div>
 
     <div class="card fade-in">
-      <span class="label">${icon("chat")} سؤال اليوم</span>
+      <span class="label">${icon("chat")} ${T("question")}</span>
       <p class="big" style="margin-top:0">${esc(t.question.text)}</p>
       ${t.my_answer == null ? `
-        <textarea id="ans" placeholder="اكتب جوابك... يبقى مخفياً حتى يجيب حبيبك، ولن ترى جوابه حتى تجيب"></textarea>
-        <button id="sendAns" style="margin-top:12px">إرسال جوابي</button>
-        <p class="muted" style="margin:10px 0 0">${t.partner_answered ? "حبيبك أجاب، وينتظر جوابك ✨" : "حبيبك لم يجب بعد"}</p>
+        <textarea id="ans" placeholder="${T("answerPh")}"></textarea>
+        <button id="sendAns" style="margin-top:12px">${T("sendAnswer")}</button>
+        <p class="muted" style="margin:10px 0 0">${t.partner_answered ? T("partnerAnswered") : T("partnerNotAnswered")}</p>
       ` : `
         <div class="reveal">
-          <div class="bubble me"><small>أنا</small>${esc(t.my_answer)}</div>
+          <div class="bubble me"><small>${T("me")}</small>${esc(t.my_answer)}</div>
           ${t.partner_answer != null
             ? `<div class="bubble them"><small dir="ltr">@${partner}</small>${esc(t.partner_answer)}</div>`
-            : `<div class="bubble them"><small dir="ltr">@${partner}</small><span class="locked">${icon("lock")} لم يجب بعد، سيظهر جوابه هنا</span></div>`}
+            : `<div class="bubble them"><small dir="ltr">@${partner}</small><span class="locked">${icon("lock")} ${T("partnerLocked")}</span></div>`}
         </div>`}
     </div>
 
     <div class="card fade-in">
-      <span class="label">${icon("check")} مهمة اليوم</span>
+      <span class="label">${icon("check")} ${T("yourTask")}</span>
       <p class="big" style="margin-top:0">${esc(t.task.text)}</p>
-      <div class="hint">${icon("info")}<span>${KIND_HINT[t.task.kind] || ""}${t.task.kind === "voice" && t.task.min_seconds > 2 ? ` المدة: ${t.task.min_seconds} ثانية على الأقل.` : ""}
-        ثم خذ لقطة شاشة <b>كاملة</b> للمحادثة (يظهر فيها الاسم في الأعلى) وارفعها هنا.</span></div>
+      <div class="hint">${icon("info")}<span>${T("kind_" + t.task.kind)}${t.task.kind === "voice" && t.task.min_seconds > 2 ? T("minDuration", { n: t.task.min_seconds }) : ""}
+        ${T("screenshotHint")}</span></div>
 
-      <div class="status-line"><span>أنا</span>${subBadge(t.my_sub)}</div>
+      <div class="status-line"><span>${T("me")}</span>${subBadge(t.my_sub)}</div>
       ${t.my_sub?.reason ? `<div class="reason">${esc(t.my_sub.reason)}</div>` : ""}
 
       ${!myDone ? `
         <label class="upload">
           <input type="file" id="shot" accept="image/*">
-          <span class="upload-zone">${icon("camera", "lg")} اختر لقطة الشاشة</span>
+          <span class="upload-zone">${icon("camera", "lg")} ${T("chooseShot")}</span>
         </label>
         <img id="prev" class="preview" hidden alt="">
-        <button id="verify" hidden>تحقّق من المهمة</button>
+        <button id="verify" hidden>${T("verify")}</button>
       ` : ""}
 
       <hr class="divider">
       <div class="status-line"><span dir="ltr">@${partner}</span>${subBadge(t.partner_sub)}</div>
+      ${t.partner_task?.text
+        ? `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small>${esc(t.partner_task.text)}</div>`
+        : `<div class="bubble them" style="margin-top:10px"><small>${T("partnerTask")}</small><span class="locked">${icon("lock")} ${T("partnerTaskLocked")}</span></div>`}
       ${t.partner_sub?.reason ? `<div class="reason">${esc(t.partner_sub.reason)}</div>` : ""}
       ${t.partner_sub?.status === "rejected" ? `
-        <p class="muted">رفض الذكاء الاصطناعي مهمته. إن كنت ترى أنه أنجزها، اقبلها أنت:</p>
-        <button id="pApprove">${heartIc} قبلتُها</button>` : ""}
+        <p class="muted">${T("aiRejectedPartner")}</p>
+        <button id="pApprove">${heartIc} ${T("iAccept")}</button>` : ""}
     </div>
 
     ${weekCard(t, partner)}
 
-    <button class="text" id="refresh">${icon("refresh")} تحديث</button>`;
+    <button class="text" id="refresh">${icon("refresh")} ${T("refresh")}</button>`;
 
   $("#refresh").onclick = viewToday;
   bindPrize(t);
@@ -403,13 +397,13 @@ async function viewToday() {
       prev.src = "data:image/jpeg;base64," + imageB64;
       prev.hidden = false;
       $("#verify").hidden = false;
-    } catch { toast("تعذّر فتح الصورة"); }
+    } catch { toast(T("imgError")); }
   };
 
   const verify = $("#verify");
   if (verify) verify.onclick = async () => {
-    if (!imageB64) return toast(ERRORS.NO_IMAGE);
-    busy(verify, true, "جارٍ التحقق...");
+    if (!imageB64) return toast(errText("NO_IMAGE"));
+    busy(verify, true, T("verifying"));
     try {
       const { data, error } = await sb.functions.invoke("clever-task", { body: { image: imageB64, mime: "image/jpeg" } });
       if (error) {
@@ -417,7 +411,7 @@ async function viewToday() {
         try { body = await error.context.json(); } catch {}
         throw new Error(body.error || error.message);
       }
-      toast(data.approved ? "رائع! المهمة مقبولة ✅🔥" : "لم تُقبل ❌ " + (data.reason || ""));
+      toast(data.approved ? T("taskOk") : T("taskNo") + (data.reason || ""));
       viewToday();
     } catch (e) { toast(errMsg(e)); busy(verify, false); }
   };
@@ -425,7 +419,7 @@ async function viewToday() {
   const pApprove = $("#pApprove");
   if (pApprove) pApprove.onclick = async () => {
     busy(pApprove, true);
-    try { await rpc("partner_approve", { sid: t.partner_sub.id }); toast("قبلتَ مهمته ❤️"); viewToday(); }
+    try { await rpc("partner_approve", { sid: t.partner_sub.id }); toast(T("youAccepted")); viewToday(); }
     catch (e) { toast(errMsg(e)); busy(pApprove, false); }
   };
 }
@@ -440,27 +434,25 @@ function wakeCard(t, partner) {
   // الدقيقة الحالية بتوقيت الخادم + الوقت المنقضي منذ التحميل
   const m = w.minute + Math.floor((Date.now() - (t._loadedAt || Date.now())) / 60000);
   const name = state.me.wa_name || "@" + state.couple.partner_username;
-  const label = `كل صباح و${/^[؀-ۿ]/.test(name) ? "" : " "}${esc(name)} بخير`;
+  const label = T("wakeLabel", { sep: /^[\u0600-\u06FF]/.test(name) ? "" : " ", name: esc(name) });
   let main = "";
 
   if (w.me) {
     const r = w.me.late === 0
-      ? `<span class="badge ok">${icon("check")} في الوقت · +15 دقيقة لرصيدك</span>`
+      ? `<span class="badge ok">${icon("check")} ${T("wakeOnTime")}</span>`
       : w.me.penalty
-        ? `<span class="badge bad">${icon("x")} تأخرت ${w.me.late} د · −${w.me.penalty} نقاط</span>`
-        : `<span class="badge wait">${icon("clock")} تأخرت ${w.me.late} د · خُصمت من رصيدك</span>`;
-    main = `<div class="status-line" style="margin-top:0"><span class="big">استيقظت ${w.me.time} ☀️</span></div><div style="margin-top:8px">${r}</div>`;
+        ? `<span class="badge bad">${icon("x")} ${T("wakeLatePen", { late: w.me.late, pen: w.me.penalty })}</span>`
+        : `<span class="badge wait">${icon("clock")} ${T("wakeLateBank", { late: w.me.late })}</span>`;
+    main = `<div class="status-line" style="margin-top:0"><span class="big">${T("wokeAt", { t: w.me.time })}</span></div><div style="margin-top:8px">${r}</div>`;
   } else if (m >= 720) {
-    main = `<p class="big" style="margin:0">فاتك الاستيقاظ اليوم</p><span class="badge bad" style="margin-top:8px">${icon("x")} −10 نقاط</span>`;
+    main = `<p class="big" style="margin:0">${T("missedWake")}</p><span class="badge bad" style="margin-top:8px">${icon("x")} ${T("minus10")}</span>`;
   } else {
     let status;
-    if (m < 420) status = `موعد الاستيقاظ 07:00 · لديك حتى 07:15`;
-    else if (m < 435) status = `<b style="color:var(--amber)">باقي ${435 - m} دقيقة</b> للضغط في الوقت`;
+    if (m < 420) status = T("wakeAt7");
+    else if (m < 435) status = T("minutesLeft", { n: 435 - m });
     else {
       const late = m - 435 + 1;
-      status = late <= w.bank
-        ? `متأخر ${late} د · ستُخصم من رصيدك (${w.bank} د)`
-        : `<b style="color:var(--bad)">متأخر ${late} د · رصيدك ${w.bank} د لا يكفي: −10 نقاط</b>`;
+      status = late <= w.bank ? T("lateWithBank", { late, bank: w.bank }) : T("lateNoBank", { late, bank: w.bank });
     }
     main = `
       <p class="muted" style="margin:0 0 12px" id="wakeStatus">${status}</p>
@@ -468,14 +460,14 @@ function wakeCard(t, partner) {
   }
 
   const p = w.partner
-    ? `<span class="badge ok">${icon("check")} استيقظ ${w.partner.time}</span>`
-    : `<span class="badge wait">${icon("clock")} لم يستيقظ بعد</span>`;
+    ? `<span class="badge ok">${icon("check")} ${T("partnerWoke", { t: w.partner.time })}</span>`
+    : `<span class="badge wait">${icon("clock")} ${T("partnerNotWoke")}</span>`;
 
   return `
     <div class="card fade-in" id="wakeCard">
       <div class="status-line" style="margin:0 0 10px">
-        <span class="label" style="margin:0">${icon("alarm")} الاستيقاظ</span>
-        <span class="badge wait">رصيد التأخير: ${w.bank} د</span>
+        <span class="label" style="margin:0">${icon("alarm")} ${T("wake")}</span>
+        <span class="badge wait">${T("bank", { n: w.bank })}</span>
       </div>
       ${main}
       <hr class="divider">
@@ -490,8 +482,7 @@ function bindWake(t) {
     busy(btn, true);
     try {
       const r = await rpc("wake_checkin");
-      toast(r.late === 0 ? "صباح الخير ☀️ +15 دقيقة لرصيدك"
-        : r.penalty ? `تأخرت ${r.late} دقيقة · −10 نقاط` : `تأخرت ${r.late} دقيقة · خُصمت من رصيدك`);
+      toast(r.late === 0 ? T("toastWakeOk") : r.penalty ? T("toastWakePen", { late: r.late }) : T("toastWakeBank", { late: r.late }));
       viewToday();
     } catch (e) { toast(errMsg(e)); busy(btn, false); }
   };
@@ -539,10 +530,10 @@ function downloadAlarmIcs() {
     `DTSTART:${ymd}T070000Z`, // نواكشوط = UTC
     "DURATION:PT15M",
     "RRULE:FREQ=DAILY",
-    "SUMMARY:☀️ H❤️‍🔥T — وقت الاستيقاظ",
-    "DESCRIPTION:افتح التطبيق واضغط «كل صباح وحبيبك بخير» قبل 07:15",
-    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:حان وقت الاستيقاظ ☀️", "TRIGGER:PT0M", "END:VALARM",
-    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:بقيت 5 دقائق ⏰", "TRIGGER:PT10M", "END:VALARM",
+    `SUMMARY:${T("icsSummary")}`,
+    `DESCRIPTION:${T("icsDesc")}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${T("icsA1")}`, "TRIGGER:PT0M", "END:VALARM",
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${T("icsA2")}`, "TRIGGER:PT10M", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
   const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
@@ -559,16 +550,15 @@ function weekCard(t, partner) {
   const box = (who, s) => `
     <div class="score">
       <div class="who" dir="auto">${who}</div>
-      <div class="pts">${s.score} <small>نقطة</small></div>
-      <div class="muted" style="font-size:12.5px">${s.tasks}/${w.required} مهام</div>
+      <div class="pts">${s.score} <small>${T("pts")}</small></div>
+      <div class="muted" style="font-size:12.5px">${T("tasksOf", { a: s.tasks, b: w.required })}</div>
       <div class="bar"><i style="width:${Math.round((s.score / max) * 100)}%"></i></div>
     </div>`;
   return `
     <div class="card fade-in">
-      <span class="label">${icon("trophy")} نقاط هذا الأسبوع</span>
-      <div class="score-grid">${box("أنا", w.me)}${box("@" + partner, w.partner)}</div>
-      <div class="rules">المهمة 10 نقاط · الجواب 5 · قبل الظهر +2 · الاستيقاظ المتأخر دون رصيد أو الغياب −10<br>
-      كل اثنين: صاحب النقاط الأعلى يختار طلباً بسيطاً من شريكه <b>إذا أنجز كل مهام الأسبوع</b>، وصاحب النقاط الأقل ينفّذ عقاباً صغيراً 😅</div>
+      <span class="label">${icon("trophy")} ${T("weekPoints")}</span>
+      <div class="score-grid">${box(T("me"), w.me)}${box("@" + partner, w.partner)}</div>
+      <div class="rules">${T("rules")}</div>
     </div>`;
 }
 
@@ -583,65 +573,65 @@ function prizeCard(t, partner) {
 
   // ---- 🎁 طلب الفائز ----
   if (p.status === "no_winner") {
-    wishPart = `<p class="muted" style="margin:0">لا فائز في الأسبوع الماضي: صاحب النقاط الأعلى لم ينجز كل المهام.</p>`;
+    wishPart = `<p class="muted" style="margin:0">${T("noWinner")}</p>`;
   } else if (p.status === "fulfilled") {
-    wishPart = `<p class="muted" style="margin:0">فاز <b dir="ltr">@${winner}</b> بالأسبوع الماضي، ونُفّذ طلبه ✅</p>`;
+    wishPart = `<p class="muted" style="margin:0">${T("wonFulfilled", { w: `<b dir="ltr">@${winner}</b>` })}</p>`;
   } else if (p.status === "waived") {
-    wishPart = `<p class="muted" style="margin:0">فاز <b dir="ltr">@${winner}</b> بالأسبوع الماضي، وتنازل عن طلبه 🤍</p>`;
+    wishPart = `<p class="muted" style="margin:0">${T("wonWaived", { w: `<b dir="ltr">@${winner}</b>` })}</p>`;
   } else if (p.i_won) {
     if (p.status === "awaiting_wish") wishPart = `
-      <p class="big" style="margin-top:0">مبروك! فزت بالأسبوع 🎉</p>
-      <p class="muted">اختر طلباً واحداً لـ <b dir="ltr">@${partner}</b>. لن يستطيع متابعة مهامه حتى ينفّذه وتؤكد أنت ذلك.</p>
+      <p class="big" style="margin-top:0">${T("youWon")}</p>
+      <p class="muted">${T("chooseWish", { p: `<b dir="ltr">@${partner}</b>` })}</p>
       <div class="options">
         ${(p.wish_options || []).map((o) => `
           <label class="option"><input type="radio" name="wish" value="${o.id}"><span>${esc(o.text)}</span></label>`).join("")}
       </div>
-      <button id="sendWish" style="margin-top:12px">${icon("gift")} إرسال طلبي</button>
-      <button class="text" id="waive" style="margin-top:6px">لا أريد طلباً هذه المرة</button>`;
+      <button id="sendWish" style="margin-top:12px">${icon("gift")} ${T("sendWish")}</button>
+      <button class="text" id="waive" style="margin-top:6px">${T("noWish")}</button>`;
     else if (p.status === "pending") wishPart = `
-      <p class="big" style="margin-top:0">أُرسل طلبك 🎁</p>${bubble("طلبك", p.wish)}
-      <p class="muted" style="margin:0 0 8px">ينتظر أن ينفّذه <b dir="ltr">@${partner}</b>.</p>
-      <button class="text" id="waive">إلغاء الطلب</button>`;
+      <p class="big" style="margin-top:0">${T("wishSentTitle")}</p>${bubble(T("yourWish"), p.wish)}
+      <p class="muted" style="margin:0 0 8px">${T("waitingFor", { p: `<b dir="ltr">@${partner}</b>` })}</p>
+      <button class="text" id="waive">${T("cancelWish")}</button>`;
     else if (p.status === "claimed") wishPart = `
-      <p class="big" style="margin-top:0">هل قام <span dir="ltr">@${partner}</span> بتنفيذ طلبك؟</p>${bubble("طلبك", p.wish)}
-      <div class="row"><button id="yes">نعم، فعله</button><button class="ghost" id="no">لا، لم يفعله بعد</button></div>`;
+      <p class="big" style="margin-top:0">${T("didPartnerDo", { p: `<span dir="ltr">@${partner}</span>` })}</p>${bubble(T("yourWish"), p.wish)}
+      <div class="row"><button id="yes">${T("yesDone")}</button><button class="ghost" id="no">${T("notYet")}</button></div>`;
   } else {
     if (p.status === "awaiting_wish") wishPart = `
-      <p class="big" style="margin-top:0">فاز <span dir="ltr">@${winner}</span> بالأسبوع 🎉</p>
-      <p class="muted" style="margin:0">سيصلك طلب بسيط منه قريباً 👀</p>`;
+      <p class="big" style="margin-top:0">${T("partnerWon", { w: `<span dir="ltr">@${winner}</span>` })}</p>
+      <p class="muted" style="margin:0">${T("wishComing")}</p>`;
     else if (p.status === "pending") wishPart = `
-      <p class="big" style="margin-top:0">فاز <span dir="ltr">@${winner}</span>، وهذا طلبه:</p>${bubble("الطلب", p.wish)}
-      <div class="hint">${icon("lock")}<span>لا يمكنك متابعة سؤال ومهمة اليوم حتى تنفّذه ويؤكد <span dir="ltr">@${winner}</span> ذلك.</span></div>
-      <button id="claim">${icon("check")} فعلتُه</button>`;
+      <p class="big" style="margin-top:0">${T("partnerWonWish", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), p.wish)}
+      <div class="hint">${icon("lock")}<span>${T("blockedHint", { w: `<span dir="ltr">@${winner}</span>` })}</span></div>
+      <button id="claim">${icon("check")} ${T("iDidIt")}</button>`;
     else if (p.status === "claimed") wishPart = `
-      <p class="big" style="margin-top:0">طلب <span dir="ltr">@${winner}</span>:</p>${bubble("الطلب", p.wish)}
-      <div class="hint">${icon("clock")}<span>في انتظار أن يؤكد <span dir="ltr">@${winner}</span> أنك نفّذته.</span></div>`;
+      <p class="big" style="margin-top:0">${T("wishOf", { w: `<span dir="ltr">@${winner}</span>` })}</p>${bubble(T("theWish"), p.wish)}
+      <div class="hint">${icon("clock")}<span>${T("waitConfirm", { w: `<span dir="ltr">@${winner}</span>` })}</span></div>`;
   }
 
   // ---- 😅 عقاب الأقل نقاطاً ----
   if (p.p_status && p.p_status !== "none") {
     if (p.p_status === "done") {
-      punPart = `<p class="muted" style="margin:0">نفّذ <b dir="ltr">@${loser}</b> عقاب الأسبوع ✅</p>`;
+      punPart = `<p class="muted" style="margin:0">${T("punDone", { l: `<b dir="ltr">@${loser}</b>` })}</p>`;
     } else if (p.i_lost) {
       punPart = p.p_status === "pending" ? `
-        <p class="big" style="margin-top:0">😅 عقاب الأسبوع</p>
-        <p class="muted" style="margin:0">نقاطك كانت الأقل الأسبوع الماضي. نفّذ هذه المهمة في واتساب:</p>
-        ${bubble("العقاب", p.punishment)}
-        <div class="hint">${icon("lock")}<span>لا يمكنك متابعة سؤال ومهمة اليوم حتى تنفّذه ويؤكد <span dir="ltr">@${partner}</span> ذلك.</span></div>
-        <button id="pClaim">${icon("check")} فعلتُه</button>` : `
-        <p class="big" style="margin-top:0">😅 عقاب الأسبوع</p>${bubble("العقاب", p.punishment)}
-        <div class="hint">${icon("clock")}<span>في انتظار أن يؤكد <span dir="ltr">@${partner}</span> أنك نفّذته.</span></div>`;
+        <p class="big" style="margin-top:0">${T("punTitle")}</p>
+        <p class="muted" style="margin:0">${T("punYou")}</p>
+        ${bubble(T("thePun"), p.punishment)}
+        <div class="hint">${icon("lock")}<span>${T("blockedHint", { w: `<span dir="ltr">@${partner}</span>` })}</span></div>
+        <button id="pClaim">${icon("check")} ${T("iDidIt")}</button>` : `
+        <p class="big" style="margin-top:0">${T("punTitle")}</p>${bubble(T("thePun"), p.punishment)}
+        <div class="hint">${icon("clock")}<span>${T("waitConfirm", { w: `<span dir="ltr">@${partner}</span>` })}</span></div>`;
     } else {
       punPart = p.p_status === "pending" ? `
-        <p class="big" style="margin-top:0">😅 عقاب <span dir="ltr">@${loser}</span></p>
-        <p class="muted" style="margin:0">نقاطه كانت الأقل، وعليه أن يرسل لك:</p>${bubble("العقاب", p.punishment)}` : `
-        <p class="big" style="margin-top:0">هل نفّذ <span dir="ltr">@${loser}</span> عقابه؟</p>${bubble("العقاب", p.punishment)}
-        <div class="row"><button id="pYes">نعم، نفّذه</button><button class="ghost" id="pNo">لا، ليس بعد</button></div>`;
+        <p class="big" style="margin-top:0">${T("punOf", { l: `<span dir="ltr">@${loser}</span>` })}</p>
+        <p class="muted" style="margin:0">${T("punPartner")}</p>${bubble(T("thePun"), p.punishment)}` : `
+        <p class="big" style="margin-top:0">${T("didPun", { l: `<span dir="ltr">@${loser}</span>` })}</p>${bubble(T("thePun"), p.punishment)}
+        <div class="row"><button id="pYes">${T("yesPun")}</button><button class="ghost" id="pNo">${T("noPun")}</button></div>`;
     }
   }
 
   return `<div class="card accent fade-in">
-    <span class="label">${icon("trophy")} نتيجة الأسبوع</span>
+    <span class="label">${icon("trophy")} ${T("weekResult")}</span>
     ${wishPart}${wishPart && punPart ? `<hr class="divider" style="margin:16px 0">` : ""}${punPart}
   </div>`;
 }
@@ -654,21 +644,21 @@ function bindPrize(t) {
     if (b) b.onclick = async () => {
       busy(b, true);
       try { await fn(); if (okMsg) toast(okMsg); viewToday(); }
-      catch (e) { if (e.message !== "إلغاء") toast(errMsg(e)); busy(b, false); }
+      catch (e) { if (e.message !== "CANCELLED") toast(errMsg(e)); busy(b, false); }
     };
   };
   act("#sendWish", () => {
     const sel = app.querySelector('input[name="wish"]:checked');
-    if (!sel) throw new Error("اختر طلباً أولاً");
+    if (!sel) throw uerr(T("pickWishFirst"));
     return rpc("set_wish", { pid: p.id, wish_id: Number(sel.value) });
-  }, "أُرسل طلبك 🎁");
-  act("#waive", async () => { if (!confirm("هل أنت متأكد؟")) throw new Error("إلغاء"); return rpc("waive_wish", { pid: p.id }); }, "تم 🤍");
-  act("#claim", () => rpc("claim_wish_done", { pid: p.id }), "أُرسل للتأكيد ⏳");
-  act("#yes", () => rpc("confirm_wish", { pid: p.id, yes: true }), "رائع! نُفّذ الطلب ✅");
-  act("#no", () => rpc("confirm_wish", { pid: p.id, yes: false }), "عاد الطلب إليه ليُنفّذه");
-  act("#pClaim", () => rpc("claim_punishment_done", { pid: p.id }), "أُرسل للتأكيد ⏳");
-  act("#pYes", () => rpc("confirm_punishment", { pid: p.id, yes: true }), "تم تنفيذ العقاب ✅");
-  act("#pNo", () => rpc("confirm_punishment", { pid: p.id, yes: false }), "عاد العقاب إليه");
+  }, T("wishSent"));
+  act("#waive", async () => { if (!confirm(T("areYouSure"))) throw new Error("CANCELLED"); return rpc("waive_wish", { pid: p.id }); }, T("done"));
+  act("#claim", () => rpc("claim_wish_done", { pid: p.id }), T("sentForConfirm"));
+  act("#yes", () => rpc("confirm_wish", { pid: p.id, yes: true }), T("wishFulfilled"));
+  act("#no", () => rpc("confirm_wish", { pid: p.id, yes: false }), T("wishBack"));
+  act("#pClaim", () => rpc("claim_punishment_done", { pid: p.id }), T("sentForConfirm"));
+  act("#pYes", () => rpc("confirm_punishment", { pid: p.id, yes: true }), T("punFulfilled"));
+  act("#pNo", () => rpc("confirm_punishment", { pid: p.id, yes: false }), T("punBack"));
 }
 
 // تصغير الصورة قبل إرسالها (أسرع وأرخص)
@@ -691,54 +681,59 @@ async function viewArchive() {
   view.innerHTML = list.length
     ? list.map((d) => `
       <div class="card fade-in">
-        <div class="day-title">${new Date(d.day + "T12:00:00").toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long" })}</div>
+        <div class="day-title">${new Date(d.day + "T12:00:00").toLocaleDateString(getLang() === "ar" ? "ar-u-nu-latn" : getLang(), { weekday: "long", day: "numeric", month: "long" })}</div>
         <p class="big" style="margin-top:0">${esc(d.question)}</p>
         <div class="reveal">
-          <div class="bubble me"><small>أنا</small>${esc(d.mine)}</div>
+          <div class="bubble me"><small>${T("me")}</small>${esc(d.mine)}</div>
           <div class="bubble them"><small dir="ltr">@${partner}</small>${esc(d.theirs)}</div>
         </div>
       </div>`).join("")
-    : `<div class="card empty fade-in">${icon("book")}<p class="big" style="margin:10px 0 2px">دفتر ذكرياتكما</p><p class="muted" style="margin:0">هنا ستُحفظ أجوبتكما كل يوم.</p></div>`;
+    : `<div class="card empty fade-in">${icon("book")}<p class="big" style="margin:10px 0 2px">${T("archiveEmptyTitle")}</p><p class="muted" style="margin:0">${T("archiveEmpty")}</p></div>`;
 }
 
 function viewSettings() {
   const view = document.getElementById("view");
   view.innerHTML = `
     <div class="card fade-in">
-      <span class="label">${icon("chat")} واتساب</span>
+      <span class="label">${icon("globe")} ${T("language")}</span>
+      ${langPicker()}
+    </div>
+    <div class="card fade-in">
+      <span class="label">${icon("chat")} ${T("whatsapp")}</span>
       ${waNameForm(state.me.wa_name)}
     </div>
     <div class="card fade-in">
-      <span class="label">${icon("alarm")} منبّه الاستيقاظ</span>
-      <p class="muted" style="margin-top:0">كل يوم الساعة 07:00 ثم 07:10 يصلك إشعار إذا لم تضغط زر الاستيقاظ بعد.</p>
-      <button id="pushBtn">${icon("bell")} ${"Notification" in window && Notification.permission === "granted" ? "الإشعارات مفعّلة ✓ (إعادة التفعيل)" : "تفعيل إشعار المنبّه"}</button>
-      <button class="ghost" id="icsBtn" style="margin-top:10px">${icon("calendar")} إضافة منبّه يومي إلى التقويم</button>
-      <div class="hint">${icon("info")}<span>على الآيفون تعمل الإشعارات فقط إذا كان التطبيق مثبّتاً على الشاشة الرئيسية (iOS 16.4 أو أحدث). للأمان، اضبط أيضاً منبّه هاتفك على 07:00.</span></div>
+      <span class="label">${icon("alarm")} ${T("alarm")}</span>
+      <p class="muted" style="margin-top:0">${T("alarmDesc")}</p>
+      <button id="pushBtn">${icon("bell")} ${"Notification" in window && Notification.permission === "granted" ? T("pushOn") : T("pushEnable")}</button>
+      <button class="ghost" id="icsBtn" style="margin-top:10px">${icon("calendar")} ${T("addCalendar")}</button>
+      <div class="hint">${icon("info")}<span>${T("alarmHint")}</span></div>
     </div>
     <div class="card fade-in">
-      <span class="label">${icon("user")} الحساب</span>
-      <p class="muted" style="margin-top:0">اسم المستخدم: <span class="code" dir="ltr">@${esc(state.me.username)}</span><br>
-      مقترن بـ <span class="code" dir="ltr">@${esc(state.couple.partner_username)}</span> منذ ${esc(state.couple.started_at)}</p>
-      <button class="ghost" id="logout" style="margin-bottom:10px">${icon("logout")} تسجيل الخروج</button>
-      <button class="danger" id="unpair">فكّ الاقتران</button>
+      <span class="label">${icon("user")} ${T("account")}</span>
+      <p class="muted" style="margin-top:0">${T("yourUsername")} <span class="code" dir="ltr">@${esc(state.me.username)}</span><br>
+      ${T("pairedWith")} <span class="code" dir="ltr">@${esc(state.couple.partner_username)}</span> ${T("since")} ${esc(state.couple.started_at)}</p>
+      <button class="ghost" id="logout" style="margin-bottom:10px">${icon("logout")} ${T("logoutLong")}</button>
+      <button class="danger" id="unpair">${T("unpair")}</button>
     </div>
     <div class="card center fade-in">
       <img src="icon-192.png" width="56" height="56" style="border-radius:14px" alt="">
       <p style="margin:8px 0 0;font-weight:700">H❤️‍🔥❤️❤️‍🔥T</p>
-      <p class="muted" style="margin:4px 0 0">أُنشئ هذا التطبيق بيد H من أجل T</p>
+      <p class="muted" style="margin:4px 0 0">${T("dedication")}</p>
       <p style="margin:2px 0 0" dir="ltr">Neb9iiiik ye chweyne ❤️‍🔥🥲</p>
     </div>`;
   bindWaForm(async () => { state = await rpc("my_state"); });
+  bindLangPicker(() => { tab = "settings"; route(); });
   $("#logout").onclick = logout;
   const pushBtn = $("#pushBtn");
   pushBtn.onclick = async () => {
     busy(pushBtn, true);
-    try { await enablePush(); toast("تم تفعيل المنبّه ⏰"); viewSettings(); }
+    try { await enablePush(); toast(T("pushEnabled")); viewSettings(); }
     catch (e) { toast(errMsg(e)); busy(pushBtn, false); }
   };
   $("#icsBtn").onclick = downloadAlarmIcs;
   $("#unpair").onclick = async () => {
-    if (!confirm("هل أنت متأكد من فكّ الاقتران؟ ستتوقف السلسلة، وتحتاجان إلى اقتران جديد للعودة.")) return;
+    if (!confirm(T("unpairConfirm"))) return;
     try { await rpc("unpair"); tab = "today"; route(); } catch (e) { toast(errMsg(e)); }
   };
 }
@@ -751,6 +746,7 @@ async function logout() {
 }
 
 // ---------- البداية ----------
+updateSplashText();
 const splashStart = Date.now();
 route().finally(() => {
   const wait = Math.max(0, 2600 - (Date.now() - splashStart));
