@@ -522,11 +522,11 @@ function checkCelebrations(t) {
     if (y0 == null) return;
     dy = Math.max(0, e.touches[0].clientY - y0);
     const p = document.getElementById("ptr");
-    if (p) { p.style.transform = `translate(-50%, ${Math.min(dy, 110) - 50}px) rotate(${dy * 3}deg)`; p.classList.toggle("ready", dy > 80); }
+    if (p) { p.style.transform = `translate(-50%, ${Math.min(dy, 110) - 50}px) rotate(${dy * 3}deg)`; p.style.opacity = Math.min(dy / 60, 1); p.classList.toggle("ready", dy > 80); }
   }, { passive: true });
   window.addEventListener("touchend", () => {
     const p = document.getElementById("ptr");
-    if (p) { p.style.transform = ""; p.classList.remove("ready"); }
+    if (p) { p.style.transform = ""; p.style.opacity = ""; p.classList.remove("ready"); }
     if (y0 != null && dy > 80 && state?.couple) {
       ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
     }
