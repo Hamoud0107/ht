@@ -1211,7 +1211,7 @@ function riddleCard(r, partner) {
       <small class="muted">${T("gRMine")}</small>
       <div class="emojis" dir="ltr">${esc(m.emojis)}</div>
       <p class="muted" style="margin:4px 0">${T("gRAnswer")}: <b dir="auto">${esc(m.answer)}</b></p>
-      ${m.guesses.map((g) => `<div class="judge"><span dir="auto">${esc(g.guess)}</span>${g.verdict == null
+      ${m.guesses.map((g) => `${g.verdict == null && g.ai_ok === false ? `<div class="ai-note">🤖 ${T("gRAiUnsure")}${g.ai_reason ? ": " + esc(g.ai_reason) : ""}</div>` : ""}<div class="judge"><span dir="auto">${esc(g.guess)}${g.ai_ok ? " 🤖" : ""}</span>${g.verdict == null
         ? `<span><button class="small" data-j="${g.id}" data-ok="1">✅ ${T("gRRight")}</button><button class="small ghost" data-j="${g.id}" data-ok="0">❌</button></span>`
         : (g.verdict ? "✅" : "❌")}</div>`).join("")}
       ${!m.guesses.length ? `<p class="muted">${T("gRNoGuess", { p: partner })}</p>` : ""}
@@ -1222,8 +1222,13 @@ function riddleCard(r, partner) {
       <input id="rAns" maxlength="200" placeholder="${T("gRAnswerPh")}" dir="auto">
       <button id="rCreate">${T("gRCreate")}</button>
     </div>`;
-  const recent = r.recent.length ? `<details class="q-details"><summary>${T("gRRecent")}</summary>${r.recent.map((x) =>
-    `<div class="q-row"><span dir="ltr">${esc(x.emojis)}</span><b dir="auto">${esc(x.answer)} ${x.status === "solved" ? "✅" : "👀"}</b></div>`).join("")}</details>` : "";
+  const recent = r.recent.length ? `<details class="q-details"><summary>${T("gRRecent")}</summary>${r.recent.map((x) => `
+    <div class="past-riddle">
+      <div class="pr-top"><span class="emojis small" dir="ltr">${esc(x.emojis)}</span>
+        <small class="muted">${x.mine ? T("gRByMe") : T("gRByPartner", { p: partner })} ${x.status === "solved" ? "✅" : "👀"}</small></div>
+      <div class="q-row"><span>${T("gRAnswer")}</span><b dir="auto">${esc(x.answer)}</b></div>
+      ${(x.guesses || []).length ? `<div class="guesses">${x.guesses.map((g) => `<span class="gs ${g.verdict === false ? "no" : g.verdict ? "ok" : ""}" dir="auto">${esc(g.guess)} ${g.verdict === false ? "❌" : g.verdict ? "✅" : "⏳"}</span>`).join("")}</div>` : `<small class="muted">${T("gRNoGuesses")}</small>`}
+    </div>`).join("")}</details>` : "";
   return `
     <div class="card fade-in game" id="gRiddle">
       <div class="g-head"><span class="g-ic">🧩</span><div><b>${T("gRiddle")}</b><small>${T("gRiddleSub")}</small></div>${ptsChip(5)}</div>
@@ -1236,7 +1241,15 @@ function bindRiddle() {
     try { const r = await fn(); if (r?.points) { celebrate(16); toast(T("gWon", { n: r.points })); } viewGames(); }
     catch (e) { toast(errMsg(e)); busy(btn, false); }
   };
-  document.querySelectorAll("[data-rg]").forEach((b) => (b.onclick = act(b, () => rpc("riddle_guess", { rid: Number(b.dataset.rg), guess: $("#rg_" + b.dataset.rg).value }))));
+  document.querySelectorAll("[data-rg]").forEach((b) => (b.onclick = async () => {
+    busy(b, true, T("gRChecking"));
+    try {
+      const r = await invokeAI({ action: "riddle_guess", rid: Number(b.dataset.rg), guess: $("#rg_" + b.dataset.rg).value });
+      if (r.approved) { celebrate(18); toast(T("gRAiRight", { n: r.points || 5 }) + (r.reason ? " " + r.reason : "")); }
+      else toast(T("gRAiWait", { p: state.couple.partner_username }));
+      viewGames();
+    } catch (e) { toast(errMsg(e)); busy(b, false); }
+  }));
   document.querySelectorAll("[data-j]").forEach((b) => (b.onclick = act(b, () => rpc("riddle_judge", { gid: Number(b.dataset.j), ok: b.dataset.ok === "1" }))));
   const c = $("#rCreate");
   if (c) c.onclick = act(c, () => rpc("riddle_create", { emojis: $("#rEmo").value, answer: $("#rAns").value }).then(() => toast(T("gRSent"))));
