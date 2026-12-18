@@ -66,6 +66,7 @@ function toast(msg) {
 function errMsg(e) {
   const m = String(e?.message || e?.error || e || "");
   if (e?.userFacing) return m; // رسالة جاهزة للمستخدم
+  if (!navigator.onLine || /Failed to fetch|Load failed|NetworkError|network error|fetch failed|FunctionsFetchError/i.test(m)) return T("offline");
   const key = errCodes().find((k) => m.includes(k));
   if (key) return errText(key);
   if (m.includes("Invalid login")) return T("invalidLogin");
@@ -119,15 +120,15 @@ async function route() {
     // لغة الحساب هي المرجع (تتبع المستخدم على كل أجهزته)
     if (state.me?.lang && state.me.lang !== getLang()) { setLang(state.me.lang); updateSplashText(); }
     setGenders(state.me?.gender, state.couple?.partner_gender);
-    applyTheme(state.me?.gender);
+    applyTheme(state.me?.theme || state.me?.gender);
   } catch (e) {
     toast(errMsg(e));
     return renderAuth();
   }
   if (!state.couple) return renderPair();
-  if (!state.me.wa_name) return renderWaName();
   syncPush();
-  return renderMain();
+  renderMain();
+  maybeTour();
 }
 
 // ---------- تسجيل الدخول / إنشاء حساب ----------
@@ -235,7 +236,7 @@ async function saveGender(g) {
   await rpc("set_gender", { g });
   state.me.gender = g;
   setGenders(g, state.couple?.partner_gender);
-  applyTheme(g);
+  applyTheme(state.me.theme || g);
 }
 
 // ---------- 🔑 نسيت كلمة السر ----------
@@ -408,7 +409,7 @@ function coupleChip() {
 
 function renderMain() {
   const navBtn = (t, ic, label) =>
-    `<button data-t="${t}" class="${tab === t ? "on" : ""}">${icon(ic)}${label}<i class="dot" hidden></i></button>`;
+    `<button data-t="${t}" class="${tab === t || (t === "chat" && tab === "comfort") ? "on" : ""}">${icon(ic)}${label}<i class="dot" hidden></i></button>`;
   app.innerHTML = `
     <div class="header">
       ${brand}
@@ -423,14 +424,16 @@ function renderMain() {
       ${navBtn("today", "sun", T("navToday"))}
       ${navBtn("us", "trophy", T("navUs"))}
       ${navBtn("games", "game", T("navGames"))}
-      ${navBtn("comfort", "mail", T("navComfort"))}
+      ${navBtn("chat", "chat", T("navChat"))}
       ${navBtn("archive", "book", T("navArchive"))}
     </nav>`;
   app.querySelectorAll("nav.bottom button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; comfortPick = null; renderMain(); }));
   $("#gear").onclick = () => { tab = "settings"; renderMain(); };
   updateDots();
   clearInterval(momentTimer);
-  ({ today: viewToday, us: viewUs, games: viewGames, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
+  clearInterval(chat.timer);
+  document.body.classList.toggle("in-chat", tab === "chat");
+  ({ today: viewToday, us: viewUs, games: viewGames, chat: viewChat, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]();
 }
 
 // تحميل حالة اليوم مرة واحدة لكل عرض
@@ -443,7 +446,7 @@ async function loadToday() {
   // الشريك قد يغيّر جنسه أو صورته في أي وقت
   if (t.partner_gender !== state.couple.partner_gender || t.gender !== state.me.gender) {
     state.couple.partner_gender = t.partner_gender; state.me.gender = t.gender;
-    setGenders(t.gender, t.partner_gender); applyTheme(t.gender);
+    setGenders(t.gender, t.partner_gender); applyTheme(state.me?.theme || t.gender);
   }
   state.couple.partner_avatar = t.partner_avatar; state.couple.partner_avatar_img = t.partner_avatar_img;
   const chip = document.querySelector(".couple-chip");
@@ -475,7 +478,7 @@ function updateDots() {
   const dot = {
     today: t.blocked || prizeNeedsMe(t) || t.rounds.some((r) => stepsLeft(r) > 0),
     us: !!t.prize && prizeKey(t) !== seen.get("prize"),
-    comfort: (t.comfort?.for_me || 0) > Number(seen.get("notes") || 0)
+    chat: (gPending?.chat || 0) > 0 || (t.comfort?.for_me || 0) > Number(seen.get("notes") || 0)
           || (!!t.comfort?.partner_opened_at && t.comfort.partner_opened_at !== seen.get("opened")),
     archive: false,
     games: !!gPending && (gPending.moment_now || gPending.n > 0),
@@ -484,11 +487,11 @@ function updateDots() {
   if (tab === "comfort") {
     seen.set("notes", t.comfort?.for_me || 0);
     if (t.comfort?.partner_opened_at) seen.set("opened", t.comfort.partner_opened_at);
-    dot.comfort = false;
+    dot.chat = false;
   }
   document.querySelectorAll("nav.bottom button").forEach((b) => {
     const d = b.querySelector(".dot");
-    if (d) d.hidden = !dot[b.dataset.t] || b.classList.contains("on");
+    if (d) d.hidden = !dot[b.dataset.t] || (b.classList.contains("on") && !(b.dataset.t === "chat" && tab === "comfort"));
   });
 }
 
@@ -523,7 +526,7 @@ function checkCelebrations(t) {
 // ---------- ⬇️ اسحب للتحديث ----------
 (function pullToRefresh() {
   let y0 = null, dy = 0;
-  window.addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && document.getElementById("view") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  window.addEventListener("touchstart", (e) => { y0 = tab !== "chat" && window.scrollY <= 0 && document.getElementById("view") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   window.addEventListener("touchmove", (e) => {
     if (y0 == null) return;
     dy = Math.max(0, e.touches[0].clientY - y0);
@@ -534,7 +537,7 @@ function checkCelebrations(t) {
     const p = document.getElementById("ptr");
     if (p) { p.style.transform = ""; p.style.opacity = ""; p.classList.remove("ready"); }
     if (y0 != null && dy > 80 && state?.couple) {
-      ({ today: viewToday, us: viewUs, games: viewGames, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
+      ({ today: viewToday, us: viewUs, games: viewGames, chat: viewChat, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
     }
     y0 = null; dy = 0;
   });
@@ -595,19 +598,13 @@ function roundHtml(r, partner, day) {
       <span class="label">${icon("check")} ${T("yourTask")}</span>
       <p class="big" style="margin-top:0">${esc(gtx(r.task.text))}</p>
       ${!myDone ? `<div class="hint">${icon("info")}<span>${T("kind_" + r.task.kind)}${r.task.kind === "voice" && r.task.min_seconds > 2 ? T("minDuration", { n: r.task.min_seconds }) : ""}
-        ${T("screenshotHint")}</span></div>` : ""}
+        ${T("chatOrShot")}</span></div>
+        ${r.open ? `<button data-gochat>💬 ${T("doInChat")}</button>` : ""}` : ""}
 
       <div class="status-line"><span>${T("me")}</span>${subBadge(r.my_sub)}</div>
       ${r.my_sub?.reason ? `<div class="reason">${esc(r.my_sub.reason)}</div>` : ""}
 
-      ${!myDone ? `
-        <label class="upload" id="up${n}">
-          <input type="file" id="shot${n}" accept="image/*">
-          <span class="upload-zone">${icon("camera", "lg")} ${T("chooseShot")}</span>
-        </label>
-        <img id="prev${n}" class="preview" hidden alt="">
-        <button id="verify${n}" hidden>${T("verify")}</button>
-      ` : ""}
+
 
       <hr class="divider">
       <div class="status-line"><span dir="ltr">@${partner}</span>${subBadge(r.partner_sub, false)}</div>
@@ -759,13 +756,23 @@ async function viewToday() {
   bindNotifCard();
   bindRound(t.rounds[selRound - 1]);
   bindNext();
+  app.querySelectorAll("[data-gochat]").forEach((b) => (b.onclick = () => { tab = "chat"; renderMain(); }));
+  // 🎉 مناسبة اليوم
+  rpc("dates_list").then((ds) => {
+    lastDates = ds;
+    const td = ds.filter((d) => d.days_left === 0);
+    if (td.length && tab === "today" && document.getElementById("view")) {
+      document.getElementById("view").insertAdjacentHTML("afterbegin", td.map((d) => `<div class="card fade-in date-banner">${esc(d.emoji)} <b>${T("dToday")}:</b> <span dir="auto">${esc(d.title)}</span>${d.years > 0 ? ` · ${yearsText(d.years)}` : ""}</div>`).join(""));
+      if (!seen.get("dt_" + td[0].id + "_" + t.day)) { seen.set("dt_" + td[0].id + "_" + t.day, 1); celebrate(40); }
+    }
+  }).catch(() => {});
   app.querySelectorAll(".seg [data-round]").forEach((b) => (b.onclick = () => { selRound = Number(b.dataset.round); selManual = true; viewToday(); }));
   checkCelebrations(t);
 }
 
 // يعيد رسم النافذة الحالية
 function refreshTab() {
-  ({ today: viewToday, us: viewUs, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
+  ({ today: viewToday, us: viewUs, games: viewGames, chat: viewChat, comfort: viewComfort, archive: viewArchive, settings: viewSettings })[tab]?.();
 }
 
 function bindNext() {
@@ -811,8 +818,10 @@ async function viewUs() {
     </div>
     ${prizeCard(t, partner)}
     ${weekCard(t, partner)}
+    ${datesCard(lastDates)}
     ${milestonesHtml(t.days_together)}
     <div id="badgesBox"></div>`;
+  bindDates(); refreshDates();
   bindPrize(t);
   rpc("game_state").then((g) => { lastG = g; const bx = document.getElementById("badgesBox"); if (bx && tab === "us") bx.innerHTML = badgesHtml(g.badges); }).catch(() => {});
   checkCelebrations(t);
@@ -1175,8 +1184,7 @@ function wordCard(w) {
       <div class="secret-word" dir="auto">${esc(w.text)}</div>
       ${w.mine?.ok ? `<p class="g-ok">${T("gWordDone")}</p>` : `
         <div class="hint">${icon("info")}<span>${T("gWordHint")}</span></div>
-        ${w.mine?.reason ? `<div class="reason">${esc(w.mine.reason)}</div>` : ""}
-        ${shotBox("word")}`}
+        <button data-gochat>💬 ${T("doInChat")}</button>`}
     </div>`;
 }
 
@@ -1316,13 +1324,381 @@ async function viewGames(cached = false) {
   bindRiddle();
   bindSentence();
   bindShot("moment", "moment");
-  bindShot("word", "word");
+  app.querySelectorAll("[data-gochat]").forEach((b) => (b.onclick = () => { tab = "chat"; renderMain(); }));
   bindShot("challenge", "challenge");
   startMomentTimer();
 }
 
 async function loadPending() {
   try { gPending = await rpc("games_pending"); updateDots(); } catch {}
+}
+
+// =========================================================
+//  💬 المحادثة المؤقتة: الرسائل تختفي بعد 5 دقائق من قراءتها
+// =========================================================
+const chat = { msgs: new Map(), lastId: 0, live: [], typing: false, offset: 0, reply: null, timer: null, typingSent: 0, loaded: false };
+const READ_TTL = 5 * 60 * 1000;
+
+async function chatImage(file) {
+  const img = await createImageBitmap(file);
+  const max = 1280;
+  const s = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  let q = 0.78, out = c.toDataURL("image/jpeg", q).split(",")[1];
+  while (out.length > 850000 && q > 0.4) { q -= 0.12; out = c.toDataURL("image/jpeg", q).split(",")[1]; }
+  return out;
+}
+
+const hhmm = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", hour12: false });
+const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+
+function msgLeft(m) {          // ms المتبقية قبل الاختفاء (بعد القراءة)
+  if (!m.read_at) return null;
+  return new Date(m.read_at).getTime() + READ_TTL - (Date.now() + chat.offset);
+}
+
+function msgHtml(m) {
+  const left = msgLeft(m);
+  if (left != null && left <= 0) return "";
+  const rep = m.reply_to && chat.msgs.get(m.reply_to);
+  const ticks = m.mine ? `<span class="ticks ${m.read_at ? "read" : ""}">${m.read_at ? "✓✓" : "✓"}</span>` : "";
+  const fire = left != null ? `<span class="burn" data-burn="${m.id}">🔥 ${fmtMMSS(Math.ceil(left / 1000))}</span>` : "";
+  return `<div class="msg ${m.mine ? "me" : "them"}" data-mid="${m.id}">
+    ${m.reply_to ? `<div class="msg-reply">${rep ? (rep.body ? esc(rep.body).slice(0, 90) : "📷") : T("chatGone")}</div>` : ""}
+    ${m.img ? `<img class="msg-img" data-img="${m.id}" src="data:image/jpeg;base64,${m.img}" alt="">` : ""}
+    ${m.body ? `<div class="msg-body" dir="auto">${linkify(m.body)}</div>` : ""}
+    <div class="msg-meta">${fire}<span dir="ltr">${hhmm(m.created_at)}</span>${ticks}</div>
+  </div>`;
+}
+
+function renderMsgs(stick) {
+  const box = document.getElementById("msgs");
+  if (!box) return;
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const list = [...chat.msgs.values()].sort((a, b) => a.id - b.id);
+  box.innerHTML = list.length ? list.map(msgHtml).join("")
+    : `<div class="chat-empty">${heartIc}<p>${T("chatEmpty")}</p></div>`;
+  const tp = document.getElementById("typing");
+  if (tp) tp.hidden = !chat.typing;
+  if (stick || nearBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function pollChat(stick = false) {
+  if (tab !== "chat" || document.hidden) return;
+  try {
+    const r = await rpc("chat_state", { since: chat.lastId, mark: true });
+    chat.offset = new Date(r.now).getTime() - Date.now();
+    for (const m of r.msgs) { chat.msgs.set(m.id, m); chat.lastId = Math.max(chat.lastId, m.id); }
+    const live = new Map(r.live.map(([id, ra]) => [id, ra]));
+    for (const [id, m] of chat.msgs) { if (!live.has(id)) chat.msgs.delete(id); else m.read_at = live.get(id); }
+    chat.typing = r.typing;
+    chat.loaded = true;
+    renderMsgs(stick || r.msgs.length > 0);
+    if (gPending) { gPending.chat = 0; updateDots(); }
+  } catch (e) {
+    if (!chat.loaded) { const box = document.getElementById("msgs"); if (box) box.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; }
+  }
+}
+
+function tickBurn() {           // العدّ التنازلي 🔥 وإخفاء الرسالة عند انتهاء الوقت
+  let changed = false;
+  document.querySelectorAll("[data-burn]").forEach((el) => {
+    const m = chat.msgs.get(Number(el.dataset.burn));
+    const left = m && msgLeft(m);
+    if (!m || left <= 0) { changed = true; return; }
+    el.textContent = "🔥 " + fmtMMSS(Math.ceil(left / 1000));
+  });
+  if (changed) renderMsgs(false);
+}
+
+function openViewer(m) {        // عرض الصورة بالحجم الكامل + حفظها في الهاتف
+  const ov = document.createElement("div");
+  ov.className = "viewer";
+  ov.innerHTML = `<img src="data:image/jpeg;base64,${m.img}" alt="">
+    <div class="viewer-bar"><button id="vSave">💾 ${T("chatSavePhoto")}</button><button class="ghost" id="vClose">✕</button></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector("#vClose").onclick = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  ov.querySelector("#vSave").onclick = async () => {
+    const bin = Uint8Array.from(atob(m.img), (c) => c.charCodeAt(0));
+    const file = new File([bin], `HT-${m.id}.jpg`, { type: "image/jpeg" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    } catch (e) { if (e?.name === "AbortError") return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(T("chatSaved"));
+  };
+}
+
+function setReply(m) {
+  chat.reply = m;
+  const bar = document.getElementById("replyBar");
+  if (!bar) return;
+  bar.hidden = !m;
+  if (m) bar.querySelector("span").textContent = m.body ? m.body.slice(0, 80) : "📷";
+}
+
+// بعد الإرسال: هل أنجزت هذه الرسالة مهمة أو الكلمة السرية؟ (الذكاء الاصطناعي في الخادم)
+async function chatCheck(mid) {
+  const pending = (lastT?.rounds || []).some((r) => r.open && !(r.my_sub && ["approved", "partner_approved"].includes(r.my_sub.status)))
+    || !(lastG?.word?.mine?.ok);
+  if (!pending) return;
+  try {
+    const r = await invokeAI({ action: "chat_check", mid });
+    if (r?.done?.length) {
+      celebrate(30);
+      const parts = r.done.map((d) => d.type === "task" ? T("chatTaskDone", { r: d.slot === 1 ? T("round1") : T("round2"), n: d.points }) : T("chatWordDone", { n: d.points }));
+      toast(parts.join(" · ") + (r.reason ? " — " + r.reason : ""));
+      lastT = null; lastG = null;
+      loadToday().catch(() => {});
+    }
+  } catch {}
+}
+
+async function viewChat() {
+  const view = document.getElementById("view");
+  const partner = esc(state.couple.partner_username);
+  view.innerHTML = `
+    <div class="chat-head fade-in">
+      ${avatarHtml(state.couple.partner_avatar, state.couple.partner_avatar_img, state.couple.partner_username)}
+      <div class="chat-who"><b dir="ltr">@${partner}</b><small id="typing" hidden>${T("chatTyping")}</small></div>
+      <button class="ghost small" id="toComfort">💌 ${T("navComfort")}</button>
+    </div>
+    ${seen.get("chatTip") ? "" : `<div class="hint chat-tip" id="chatTip">${icon("info")}<span>${T("chatTip")}</span><button class="text small" id="tipOk">✕</button></div>`}
+    <div id="msgs" class="msgs"><div class="spinner"></div></div>
+    <div class="composer">
+      <div class="reply-bar" id="replyBar" hidden>↩️ <span dir="auto"></span><button class="text small" id="replyX">✕</button></div>
+      <div class="composer-row">
+        <label class="icon-btn" aria-label="${T("chatGallery")}">🖼️<input type="file" id="chatFile" accept="image/*" hidden></label>
+        <label class="icon-btn" aria-label="${T("chatCamera")}">${icon("camera")}<input type="file" id="chatCam" accept="image/*" capture="environment" hidden></label>
+        <textarea id="chatIn" rows="1" maxlength="2000" placeholder="${T("chatPlaceholder")}" dir="auto"></textarea>
+        <button id="chatSend" class="send-btn" aria-label="${T("send")}">➤</button>
+      </div>
+    </div>`;
+  renderMsgs(true);
+  $("#toComfort").onclick = () => { tab = "comfort"; renderMain(); };
+  if ($("#tipOk")) $("#tipOk").onclick = () => { seen.set("chatTip", 1); $("#chatTip").remove(); };
+  $("#replyX").onclick = () => setReply(null);
+  const input = $("#chatIn");
+  input.oninput = () => {
+    input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    if (Date.now() - chat.typingSent > 3000) { chat.typingSent = Date.now(); rpc("chat_typing").catch(() => {}); }
+  };
+  const send = async (body, img) => {
+    const btn = $("#chatSend");
+    btn.disabled = true;
+    try {
+      const r = await rpc("chat_send", { body: body || null, img: img || null, reply_to: chat.reply?.id ?? null });
+      input.value = ""; input.style.height = "auto"; setReply(null);
+      await pollChat(true);
+      chatCheck(r.id);
+    } catch (e) { toast(errMsg(e)); }
+    btn.disabled = false;
+  };
+  $("#chatSend").onclick = () => { const v = input.value.trim(); if (v) send(v, null); };
+  input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); $("#chatSend").click(); } };
+  $("#chatFile").onchange = $("#chatCam").onchange = async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = "";
+    if (!f) return;
+    try { toast(T("chatSending")); await send(input.value.trim(), await chatImage(f)); } catch { toast(T("imgError")); }
+  };
+  $("#msgs").onclick = (e) => {
+    const im = e.target.closest("[data-img]");
+    if (im) return openViewer(chat.msgs.get(Number(im.dataset.img)));
+    const el = e.target.closest("[data-mid]");
+    if (!el || e.target.closest("a")) return;
+    const m = chat.msgs.get(Number(el.dataset.mid));
+    if (m) { setReply(m); input.focus(); }
+  };
+  clearInterval(chat.timer);
+  chat.timer = setInterval(() => { if (tab !== "chat") return clearInterval(chat.timer); pollChat(); tickBurn(); }, 2500);
+  await pollChat(true);
+}
+
+// =========================================================
+//  🪟 نوافذ منبثقة (جولة تعريفية، النقاط، الخصوصية)
+// =========================================================
+function sheet(html, onReady) {
+  const ov = document.createElement("div");
+  ov.className = "sheet-bg";
+  ov.innerHTML = `<div class="sheet fade-in">${html}</div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  ov.querySelectorAll("[data-close]").forEach((b) => (b.onclick = close));
+  onReady?.(ov, close);
+  return close;
+}
+
+const TOUR = ["tour1", "tour2", "tour3", "tour4", "tour5"];
+const TOUR_IC = ["💞", "☀️", "💬", "🎮", "🏆"];
+function showTour() {
+  let i = 0;
+  sheet(`<div id="tourBox"></div>`, (ov, close) => {
+    const draw = () => {
+      ov.querySelector("#tourBox").innerHTML = `
+        <div class="tour-ic">${TOUR_IC[i]}</div>
+        <h2>${T(TOUR[i] + "t")}</h2>
+        <p class="muted">${T(TOUR[i] + "d")}</p>
+        <div class="tour-dots">${TOUR.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+        <button id="tNext">${i < TOUR.length - 1 ? T("next") : T("tourGo")}</button>
+        ${i < TOUR.length - 1 ? `<button class="text small" id="tSkip">${T("skip")}</button>` : ""}`;
+      ov.querySelector("#tNext").onclick = () => { if (i < TOUR.length - 1) { i++; draw(); } else close(); };
+      const sk = ov.querySelector("#tSkip"); if (sk) sk.onclick = close;
+    };
+    draw();
+  });
+  try { localStorage.setItem("ht_tour_" + state.me.id, "1"); } catch {}
+}
+function maybeTour() {
+  if (navigator.webdriver && !window.__forceTour) return; // الاختبارات الآلية فقط
+  try { if (!localStorage.getItem("ht_tour_" + state.me.id)) setTimeout(showTour, 700); } catch {}
+}
+
+function showPoints() {
+  const rows = [["✅", "ptTask", 10], ["💬", "ptAnswer", 5], ["⏰", "ptEarly", 2], ["🧠", "ptQuiz", 3], ["🧩", "ptRiddle", 5],
+                ["✍️", "ptSentence", 2], ["🔑", "ptWord", 5], ["📸", "ptMoment", 10], ["🏆", "ptChallenge", 20]];
+  sheet(`<h2>${T("pointsTitle")}</h2>
+    <div class="pt-list">${rows.map(([e, k, n]) => `<div class="pt-row"><span>${e}</span><span>${T(k)}</span><b dir="ltr">+${n}</b></div>`).join("")}</div>
+    <div class="hint">${icon("info")}<span>${T("pointsWeek")}</span></div>
+    <button data-close>${T("ok")}</button>`);
+}
+
+function showPrivacy() {
+  sheet(`<h2>${T("privacyTitle")}</h2><div class="privacy">${T("privacyBody")}</div><button data-close>${T("ok")}</button>`);
+}
+
+// ---------- ⚙️ تفضيلات: الثيم + الإشعارات + ساعات الهدوء ----------
+const NOTIF_CATS = ["partner", "chat", "games", "reminders", "dates"];
+function prefsCard() {
+  const me = state.me, p = me.notif_prefs || {};
+  const hours = (sel) => `<option value="">—</option>` + Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${sel === h ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("");
+  return `
+    <div class="card fade-in">
+      <span class="label">🎨 ${T("themeLabel")}</span>
+      <div class="seg theme-seg">
+        <button data-th="" class="${!me.theme ? "on" : ""}">✨ ${T("themeAuto")}</button>
+        <button data-th="m" class="${me.theme === "m" ? "on" : ""}">💙 ${T("themeBlue")}</button>
+        <button data-th="f" class="${me.theme === "f" ? "on" : ""}">🌸 ${T("themePink")}</button>
+      </div>
+    </div>
+    <div class="card fade-in">
+      <span class="label">${icon("bell")} ${T("notifPrefs")}</span>
+      ${NOTIF_CATS.map((c) => `<label class="switch-row"><span>${T("nc_" + c)}</span><input type="checkbox" data-nc="${c}" ${p[c] === false ? "" : "checked"}><i></i></label>`).join("")}
+      <div class="quiet"><span>🌙 ${T("quietHours")}</span>
+        <div class="row"><small>${T("from")}</small><select id="qFrom">${hours(me.quiet_from)}</select>
+        <small>${T("to")}</small><select id="qTo">${hours(me.quiet_to)}</select></div></div>
+      <p class="muted small">${T("quietHint")}</p>
+    </div>`;
+}
+let prefsQueue = Promise.resolve();
+function bindNotifPrefs() {
+  const save = (patch = {}) => (prefsQueue = prefsQueue.then(() => doSave(patch)));   // حفظ بالترتيب
+  const doSave = async (patch = {}) => {
+    const prefs = {};
+    document.querySelectorAll("[data-nc]").forEach((x) => (prefs[x.dataset.nc] = x.checked));
+    const qf = $("#qFrom").value, qt = $("#qTo").value;
+    const theme = patch.theme !== undefined ? patch.theme : (state.me.theme || null);
+    try {
+      await rpc("set_prefs", { prefs, qfrom: qf === "" ? null : Number(qf), qto: qt === "" ? null : Number(qt), theme });
+      Object.assign(state.me, { notif_prefs: prefs, quiet_from: qf === "" ? null : Number(qf), quiet_to: qt === "" ? null : Number(qt), theme });
+      applyTheme(state.me.theme || state.me.gender);
+      toast(T("saved"));
+    } catch (e) { toast(errMsg(e)); }
+  };
+  document.querySelectorAll("[data-nc]").forEach((x) => (x.onchange = () => save()));
+  $("#qFrom").onchange = $("#qTo").onchange = () => save();
+  document.querySelectorAll("[data-th]").forEach((b) => (b.onclick = async () => {
+    await save({ theme: b.dataset.th || null });
+    document.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+}
+
+async function deleteAccount() {
+  sheet(`<h2>🗑️ ${T("delTitle")}</h2><p>${T("delWarn")}</p>
+    <input id="delIn" placeholder="${T("delType")}" dir="auto">
+    <button class="danger" id="delGo">${T("delBtn")}</button><button class="text" data-close>${T("cancel")}</button>`, (ov, close) => {
+    ov.querySelector("#delGo").onclick = async () => {
+      if (ov.querySelector("#delIn").value.trim() !== T("delWord")) return toast(T("delType"));
+      const b = ov.querySelector("#delGo"); busy(b, true);
+      try {
+        await rpc("delete_account", { confirm: "DELETE" });
+        close();
+        try { Object.keys(localStorage).filter((k) => k.startsWith("ht_")).forEach((k) => localStorage.removeItem(k)); } catch {}
+        await sb.auth.signOut().catch(() => {});
+        state = null; tab = "today"; setGenders(null, null); applyTheme("");
+        toast(T("delDone"));
+        renderAuth();
+      } catch (e) { toast(errMsg(e)); busy(b, false); }
+    };
+  });
+}
+
+// =========================================================
+//  📅 تواريخنا: عدّ تنازلي وتذكير قبل يوم وفي اليوم نفسه
+// =========================================================
+let lastDates = null;
+const DATE_EMOJI = ["💞", "🎂", "💍", "🌹", "✈️", "🏡", "🎓", "🌙", "⭐", "🎉"];
+function yearsText(n) {
+  const L = getLang();
+  if (L === "ar") return n === 1 ? "سنة واحدة" : n === 2 ? "سنتان" : n <= 10 ? `${n} سنوات` : `${n} سنة`;
+  if (L === "fr") return n === 1 ? "1 an" : `${n} ans`;
+  return n === 1 ? "1 year" : `${n} years`;
+}
+function daysLeftText(d) {
+  if (d.days_left === 0) return `<b class="today-tag">🎉 ${T("dToday")}</b>`;
+  if (d.days_left === 1) return `<b>${T("dTomorrow")}</b>`;
+  return T("dIn", { n: d.days_left, dw: dayWord(d.days_left) });
+}
+function datesCard(list) {
+  const items = (list || []).slice(0, 6);
+  return `<div class="card fade-in" id="datesCard">
+    <div class="row between"><span class="label">📅 ${T("datesTitle")}</span><button class="small" id="dAdd">＋ ${T("dAdd")}</button></div>
+    ${items.length ? items.map((d) => `<button class="date-row ${d.days_left === 0 ? "is-today" : ""}" data-did="${d.id}">
+        <span class="d-emoji">${esc(d.emoji)}</span>
+        <span class="d-main"><b dir="auto">${esc(d.title)}</b><small dir="ltr">${d.next}${d.years > 0 ? ` · ${yearsText(d.years)}` : ""}</small></span>
+        <span class="d-left">${daysLeftText(d)}</span></button>`).join("")
+      : `<p class="muted">${T("dEmpty")}</p>`}
+  </div>`;
+}
+function dateForm(d) {
+  sheet(`<h2>${d ? T("dEdit") : T("dAdd")}</h2>
+    <input id="dTitle" maxlength="60" placeholder="${T("dTitlePh")}" value="${esc(d?.title || "")}" dir="auto">
+    <input id="dDay" type="date" value="${d?.day || ""}">
+    <div class="emoji-grid small">${DATE_EMOJI.map((e) => `<button type="button" data-de="${e}" class="${(d?.emoji || "💞") === e ? "on" : ""}">${e}</button>`).join("")}</div>
+    <label class="switch-row"><span>${T("dYearly")}</span><input type="checkbox" id="dYearly" ${d?.yearly === false ? "" : "checked"}><i></i></label>
+    <button id="dSave">${T("save")}</button>
+    ${d ? `<button class="danger" id="dDel">${T("dDelete")}</button>` : ""}
+    <button class="text" data-close>${T("cancel")}</button>`, (ov, close) => {
+    let emoji = d?.emoji || "💞";
+    ov.querySelectorAll("[data-de]").forEach((b) => (b.onclick = () => { emoji = b.dataset.de; ov.querySelectorAll("[data-de]").forEach((x) => x.classList.toggle("on", x === b)); }));
+    ov.querySelector("#dSave").onclick = async () => {
+      const b = ov.querySelector("#dSave"); busy(b, true);
+      try {
+        await rpc("date_save", { id: d?.id ?? null, title: ov.querySelector("#dTitle").value, day: ov.querySelector("#dDay").value || null,
+                                 emoji, yearly: ov.querySelector("#dYearly").checked });
+        close(); toast(T("saved")); refreshDates();
+      } catch (e) { toast(errMsg(e)); busy(b, false); }
+    };
+    const del = ov.querySelector("#dDel");
+    if (del) del.onclick = async () => {
+      if (!confirm(T("dDeleteConfirm"))) return;
+      try { await rpc("date_delete", { id: d.id }); close(); refreshDates(); } catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+function bindDates() {
+  const add = $("#dAdd"); if (add) add.onclick = () => dateForm(null);
+  document.querySelectorAll("[data-did]").forEach((b) => (b.onclick = () => dateForm((lastDates || []).find((x) => x.id === Number(b.dataset.did)))));
+}
+async function refreshDates() {
+  try { lastDates = await rpc("dates_list"); } catch { return; }
+  const c = document.getElementById("datesCard");
+  if (c) { c.outerHTML = datesCard(lastDates); bindDates(); }
 }
 
 // ---------- 💌 رسائل وقت الحاجة ----------
@@ -1435,6 +1811,13 @@ function viewSettings() {
       <span class="label">${icon("user")} ${T("gender")}</span>
       ${genderPicker(state.me.gender)}
     </div>
+    ${prefsCard()}
+    <div class="card fade-in help-card">
+      <span class="label">${icon("info")} ${T("help")}</span>
+      <button class="ghost" id="hTour">🧭 ${T("tourBtn")}</button>
+      <button class="ghost" id="hPoints">🏆 ${T("pointsTitle")}</button>
+      <button class="ghost" id="hPrivacy">🔒 ${T("privacyTitle")}</button>
+    </div>
     <div class="card fade-in">
       <span class="label">${heartIc} ${T("avatar")}</span>
       <div class="av-current">${avatarHtml(state.me.avatar, state.me.avatar_img, state.me.username, "av-lg")}
@@ -1445,10 +1828,7 @@ function viewSettings() {
         ${state.me.avatar_img ? `<button class="ghost" id="avDel">${T("removePhoto")}</button>` : ""}
       </div>
     </div>
-    <div class="card fade-in">
-      <span class="label">${icon("chat")} ${T("whatsapp")}</span>
-      ${waNameForm(state.me.wa_name)}
-    </div>
+
     <div class="card fade-in">
       <span class="label">${icon("bell")} ${T("alarm")}</span>
       <p class="muted" style="margin-top:0">${T("alarmDesc")}</p>
@@ -1460,7 +1840,8 @@ function viewSettings() {
       <p class="muted" style="margin-top:0">${T("yourUsername")} <span class="code" dir="ltr">@${esc(state.me.username)}</span><br>
       ${T("pairedWith")} <span class="code" dir="ltr">@${esc(state.couple.partner_username)}</span> ${T("since")} ${esc(state.couple.started_at)}</p>
       <button class="ghost" id="logout" style="margin-bottom:10px">${icon("logout")} ${T("logoutLong")}</button>
-      <button class="danger" id="unpair">${T("unpair")}</button>
+      <button class="danger" id="unpair" style="margin-bottom:10px">${T("unpair")}</button>
+      <button class="text danger-text" id="delAcc">🗑️ ${T("delTitle")}</button>
     </div>
     <div class="card center fade-in">
       <img src="icon-192.png" width="56" height="56" style="border-radius:14px" alt="">
@@ -1468,7 +1849,6 @@ function viewSettings() {
       <p class="muted" style="margin:4px 0 0">${T("dedication")}</p>
       <p style="margin:2px 0 0" dir="ltr">Neb9iiiik ye chweyne ❤️‍🔥🥲</p>
     </div>`;
-  bindWaForm(async () => { state = await rpc("my_state"); });
   bindLangPicker(() => { tab = "settings"; route(); });
   bindGenderPicker(async (g) => {
     try { await saveGender(g); toast(T("genderSaved")); viewSettings(); } catch (e) { toast(errMsg(e)); }
@@ -1489,6 +1869,11 @@ function viewSettings() {
   };
   if ($("#avDel")) $("#avDel").onclick = () => saveAv(state.me.avatar, null);
   $("#logout").onclick = logout;
+  bindNotifPrefs();
+  $("#hTour").onclick = showTour;
+  $("#hPoints").onclick = showPoints;
+  $("#hPrivacy").onclick = showPrivacy;
+  $("#delAcc").onclick = deleteAccount;
   const pushBtn = $("#pushBtn");
   pushBtn.onclick = async () => {
     busy(pushBtn, true);
@@ -1520,7 +1905,19 @@ route().finally(() => {
 // تحديث عند العودة إلى التطبيق
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state?.couple) clearBadge();
-  if (document.visibilityState === "visible" && state?.couple && state.me.wa_name && tab === "today" && document.getElementById("view")) viewToday();
+  if (document.visibilityState === "visible" && state?.couple && tab === "today" && document.getElementById("view")) viewToday();
+  if (document.visibilityState === "visible" && tab === "chat") pollChat();
 });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// 📡 شريط «لا يوجد اتصال»
+function netBanner() {
+  let b = document.getElementById("netBanner");
+  if (navigator.onLine) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "netBanner"; b.className = "net-banner"; document.body.appendChild(b); }
+  b.textContent = "📡 " + T("offlineBanner");
+}
+window.addEventListener("online", () => { netBanner(); if (state?.couple && document.getElementById("view")) refreshTab(); });
+window.addEventListener("offline", netBanner);
+netBanner();
