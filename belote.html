@@ -302,14 +302,18 @@ function bidOptions(g, s) {
   return o;
 }
 
+// الكلام دورة واحدة: كل لاعب يتكلم مرة واحدة، وينتهي عند الرابع. Coince يُنهي الكلام فوراً.
 function doBid(g, s, b) {
   if (g.phase !== "bid" || g.turn !== s) throw new Error("NOT_TURN");
   if (!bidOptions(g, s).includes(b)) throw new Error("BAD_BID");
   g.bids.push({ s, b });
   if (b === "pass") g.passes++;
   else { g.passes = 0; if (b === "X") g.bid.dbl = 2; else g.bid = { k: b, by: s, dbl: 1 }; }
-  if (!g.bid && g.passes === 4) { g.dealer = (g.dealer + 3) % 4; g.handNo--; newHand(g); return "redeal"; }
-  if (g.bid && (g.passes === 3 || (b === "X" && false))) { startPlay(g); return "play"; }
+  if (b === "X") { startPlay(g); return "play"; }
+  if (g.bids.length >= 4) {
+    if (!g.bid) { g.dealer = (g.dealer + 3) % 4; g.handNo--; newHand(g); return "redeal"; }
+    startPlay(g); return "play";
+  }
   g.turn = (s + 1) % 4;
   return "bid";
 }
@@ -1096,7 +1100,7 @@ async function restart() {
 function rules() {
   dlg(`<h2>Règles</h2><ul class="rules">
     <li>${MODE === "duo" ? "أنت ضد شريكك، ومع كل واحد منكما لاعب من الحاسوب أمامه." : "أنت وHamdi (فوق) ضد Sidi وAbdou."} 32 ورقة.</li>
-    <li>5 أوراق، ثم الكلام: ♣ ← ♦ ← ♥ ← ♠ ← 100 ← Tout، أو Pass. Coince فقط على كلام الخصم. ثم 3 أوراق أخرى.</li>
+    <li>5 أوراق، ثم الكلام دورة واحدة: كل لاعب يتكلم مرة واحدة (♣ ← ♦ ← ♥ ← ♠ ← 100 ← Tout، أو Pass)، وينتهي الكلام عند الرابع. Coince على كلام الخصم يُنهي الكلام فوراً. ثم 3 أوراق أخرى.</li>
     <li>اتبع اللون، واعلُ في الحَكَم وفي Tout. إذا لم يكن معك اللون اقطع بالحَكَم (إلا إذا كان شريكك رابحاً). <b>لا أحد مُجبَر</b>، لكن المخالفة غش.</li>
     <li><b>Emji</b>: اختر اللاعب ثم اللفّة ثم الورقة. غش فعلاً: +16 (لون) أو +26 (100 / Tout) لكم. ليس غشاً: تُحسب لهم.</li>
     <li><b>Carte Sommeil</b>: «نوّم» ورقة عند الخصم كان يجب أن يلعبها: إذا لعبها لا تساوي شيئاً. إذا كان خطأ: تُحسب لهم.</li>
