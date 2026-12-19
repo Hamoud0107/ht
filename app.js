@@ -19,7 +19,10 @@ const app = document.getElementById("app");
 const EMAIL_DOMAIN = "users.htapp.example.com"; // بريد داخلي وهمي: المستخدم يرى اسم المستخدم فقط
 
 let state = null;   // my_state()
-let tab = "today";
+// 🃏 الرجوع من البلوت: مباشرة إلى «الألعاب» بدون شاشة البداية
+const BACK_TAB = (() => { try { const t = sessionStorage.getItem("ht_back"); sessionStorage.removeItem("ht_back"); return t; } catch { return null; } })();
+if (BACK_TAB) document.getElementById("splash")?.classList.add("hide", "instant");
+let tab = BACK_TAB || "today";
 
 // ---------- أدوات ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1345,7 +1348,7 @@ async function viewGames(cached = false) {
   bindSentence();
   bindShot("moment", "moment");
   app.querySelectorAll("[data-gochat]").forEach((b) => (b.onclick = () => { tab = "chat"; renderMain(); }));
-  app.querySelectorAll("[data-bel]").forEach((b) => (b.onclick = () => { location.href = "belote.html?mode=" + b.dataset.bel; }));
+  app.querySelectorAll("[data-bel]").forEach((b) => (b.onclick = () => { try { sessionStorage.setItem("ht_from", "games"); } catch {} location.href = "belote.html?mode=" + b.dataset.bel; }));
   bindShot("challenge", "challenge");
   startMomentTimer();
 }
@@ -1919,7 +1922,7 @@ async function logout() {
 updateSplashText();
 const splashStart = Date.now();
 route().finally(() => {
-  const wait = Math.max(0, 2600 - (Date.now() - splashStart));
+  const wait = BACK_TAB ? 0 : Math.max(0, 2600 - (Date.now() - splashStart));
   setTimeout(() => document.getElementById("splash").classList.add("hide"), wait);
 });
 

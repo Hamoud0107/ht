@@ -64,6 +64,7 @@ main {
   transition: opacity .7s ease, visibility .7s;
 }
 #splash.hide { opacity: 0; visibility: hidden; }
+#splash.instant { transition: none !important; }
 .splash-icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 20px 60px -10px rgba(var(--glow-rgb), .45); animation: beat 1.6s ease-in-out infinite; }
 .app-name { font-size: 30px; font-weight: 700; margin: 22px 0 6px; letter-spacing: .5px; }
 .dedication { margin: 0; color: var(--text-2); font-size: 15px; }

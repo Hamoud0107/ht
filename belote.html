@@ -177,7 +177,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 </style>
 <div id="app"></div>
 <div class="rot" id="rot"><div class="ph">📱</div><b style="font-size:20px">Tourne ton téléphone</b><span style="color:#bcd">أدر الهاتف بالعرض للعب</span>
-  <button class="btn" id="rotSkip" style="margin-top:8px">Continuer quand même</button></div>
+  <button class="btn" id="rotSkip" style="margin-top:8px">Continuer quand même</button><button class="btn dk" id="rotBack">← H❤️‍🔥T</button></div>
 <script>
 // ================= محرّك البلوت على طريقة Mariass الموريتانية =================
 // قواعد: 5 أوراق ← الكلام (♣ ♦ ♥ ♠ 100 Tout + Coince) ← 3 أوراق. لا إعلانات ولا كابو.
@@ -847,7 +847,7 @@ function render() {
     }).join("")}</div>
     ${g.phase === "bid" && g.turn === ME && !busy && !modal ? bidBox() : ""}`;
   animated = playsN; dealtKey = dk;
-  $("#bBack").onclick = () => (location.href = "./");
+  $("#bBack").onclick = goBack;
   $("#bSom").onclick = sommeilStart;
   $("#bBase").onclick = baseAsk;
   $("#bEmji").onclick = emjiStart;
@@ -1107,6 +1107,12 @@ function rules() {
     <div class="row"><button class="btn blue" data-close>OK</button></div>`);
 }
 
+// ---------- الرجوع إلى H❤️‍🔥T («الألعاب» مباشرة، بلا شاشة البداية) ----------
+function goBack() {
+  try { sessionStorage.setItem("ht_back", "games"); } catch {}
+  location.href = "./";
+}
+
 // ---------- البداية ----------
 async function boot() {
   const { data } = await sb.auth.getSession();
@@ -1128,6 +1134,7 @@ async function boot() {
   render(); loop(); startPoll(); award();
 }
 document.getElementById("rotSkip").onclick = () => document.getElementById("rot").classList.add("skip");
+document.getElementById("rotBack").onclick = goBack;
 addEventListener("resize", () => render());
 document.addEventListener("visibilitychange", () => { if (!document.hidden && G.id) pull(); });
 boot();
