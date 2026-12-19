@@ -1006,6 +1006,7 @@ async function compress(file) {
 //  🎮 نافذة «الألعاب» — نقاط إضافية فقط، الخطأ لا يُخصم منه شيء
 // =========================================================
 let lastG = null;          // game_state()
+let lastBel = null;        // belote_status()
 let gPending = null;       // games_pending()
 let quizDraft = {};        // {qid: self_choice}
 let momentTimer = null;
@@ -1188,6 +1189,22 @@ function wordCard(w) {
     </div>`;
 }
 
+// ---- 🃏 البلوت (على طريقة Mariass)
+function beloteCard(b, partnerName) {
+  const partner = `<bdi dir="ltr">@${partnerName}</bdi>`;
+  const duo = b?.duo, solo = b?.solo;
+  const sc = duo && duo.scores ? `${duo.scores[duo.me]} – ${duo.scores[1 - duo.me]}` : null;
+  return `
+    <div class="card fade-in game" id="gBelote">
+      <div class="g-head"><span class="g-ic">🃏</span><div><b>Belote</b><small>${T("gBelSub")}</small></div>${ptsChip(10)}</div>
+      ${sc ? `<p class="big" style="margin:4px 0 10px">${T("gBelScore")} <b dir="ltr">${sc}</b></p>` : ""}
+      ${duo?.my_turn ? `<p class="g-ok">🔔 ${T("gBelTurn")}</p>` : ""}
+      <button data-bel="duo">🆚 ${duo ? T("gBelContinue", { p: partner }) : T("gBelVs", { p: partner })}</button>
+      <button class="ghost" data-bel="solo" style="margin-top:8px">🤖 ${solo ? T("gBelSoloCont") : T("gBelSolo")}</button>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">${T("gBelRules", { p: partner })}${b?.today ? ` · ${T("gBelToday", { n: b.today })}` : ""}</p>
+    </div>`;
+}
+
 // ---- 🏆 تحدي الأسبوع
 function challengeCard(c, partner) {
   return `
@@ -1301,8 +1318,10 @@ async function viewGames(cached = false) {
   const view = document.getElementById("view");
   let g = lastG;
   if (!cached || !g) {
+    const bel = rpc("belote_status").catch(() => null);
     try { g = await rpc("game_state"); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
     lastG = g;
+    lastBel = await bel;
     loadPending();
   }
   if (tab !== "games") return;
@@ -1315,6 +1334,7 @@ async function viewGames(cached = false) {
       <p class="muted" style="margin:10px 0 0">${T("gNoPenalty")}</p>
     </div>
     ${momentCard(g.moment, partner)}
+    ${beloteCard(lastBel, partner)}
     ${quizCard(g.quiz, partner)}
     ${riddleCard(g.riddles, partner)}
     ${sentenceCard(g.sentences, partner)}
@@ -1325,6 +1345,7 @@ async function viewGames(cached = false) {
   bindSentence();
   bindShot("moment", "moment");
   app.querySelectorAll("[data-gochat]").forEach((b) => (b.onclick = () => { tab = "chat"; renderMain(); }));
+  app.querySelectorAll("[data-bel]").forEach((b) => (b.onclick = () => { location.href = "belote.html?mode=" + b.dataset.bel; }));
   bindShot("challenge", "challenge");
   startMomentTimer();
 }
