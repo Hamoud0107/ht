@@ -295,7 +295,8 @@ function newHand(g) {
 }
 
 function bidOptions(g, s) {
-  const o = ["pass"];
+  const o = g.bids.length ? ["pass"] : [];          // المتكلم الأول لا يحق له Pass
+
   const cur = g.bid ? cRank(g.bid.k) : -1;
   CONTRACTS.forEach((k, i) => { if (i > cur) o.push(k); });
   if (g.bid && team(g.bid.by) !== team(s) && g.bid.dbl === 1) o.push("X");   // Coince
@@ -553,6 +554,10 @@ function botBid(g, s) {
     if (v >= 0 && v >= bv) { best = k; bv = v; }
   }
   if (!best && opts.includes("X") && bidScore(g.hands[s], g.bid.k) >= BID_MIN[g.bid.k] + 14) return "X";
+  if (!best && !opts.includes("pass")) {            // المتكلم الأول مُلزَم بالكلام: أفضل لون عنده
+    let bv2 = -Infinity;
+    for (const k of CONTRACTS) { const v = bidScore(g.hands[s], k) - BID_MIN[k]; if (opts.includes(k) && v > bv2) { best = k; bv2 = v; } }
+  }
   return best || "pass";
 }
 
@@ -688,6 +693,7 @@ function push() {
     catch (e) {
       if (/STALE/.test(e.message)) return pull();
       if (/GAME_OVER/.test(e.message)) return;
+      if (/DAILY_LIMIT/.test(e.message)) { G.today = G.limit ?? 5; return tomorrow(); }
       toast("📡 " + (navigator.onLine ? "خطأ في الحفظ" : "لا يوجد اتصال"));
     }
     award();
@@ -703,7 +709,18 @@ async function pull() {
 async function award() {
   if (!g || g.partieLog.length <= seenParties) return;
   seenParties = g.partieLog.length;
-  try { const r = await rpc("belote_award", { gid: G.id }); if (r?.points > 0) { snd("good"); toast(`🏆 +${r.points} نقاط إضافية في H❤️‍🔥T`); } } catch {}
+  try {
+    const r = await rpc("belote_award", { gid: G.id });
+    if (typeof r?.today === "number") G.today = r.today;
+    if (r?.points > 0) { snd("good"); toast(`🏆 +${r.points} نقاط إضافية في H❤️‍🔥T`); }
+  } catch {}
+}
+const limitReached = () => (G.today ?? 0) >= (G.limit ?? 5);
+// 🌙 5 جولات في اليوم
+function tomorrow() {
+  closeDialogs(); clearTimeout(timer);
+  dlg(`<h2>🌙 Continuez demain</h2><p class="sub" style="direction:rtl;font-size:17px;color:#ddd">لعبتما ${G.limit ?? 5} جولات اليوم. أكملوا اللعب غداً ❤️</p>
+    <div class="row"><button class="btn blue" id="bk">← H❤️‍🔥T</button></div>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
 }
 function startPoll() {
   clearInterval(pollT);
@@ -723,6 +740,8 @@ function applyRemote(v) {
   const old = g;
   G.ver = v.ver; G.players = v.players; G.seen = v.seen || G.seen;
   g = v.state; g.rnd = Math.random;
+  if (typeof v.today === "number") G.today = v.today;
+  award();
   if (!old) { seenResult = resultKey(); seenParties = g.partieLog.length; render(); return loop(); }
   if (g.handNo !== old.handNo || (g.phase === "bid" && old.phase !== "bid")) { closeDialogs(); sel = null; }
   if (g.dead.length > old.dead.length) { const c = g.dead[g.dead.length - 1]; toast(`💤 ${RK(c[1])}${SYM[c[0]]} endormie`); }
@@ -864,7 +883,7 @@ const canSom = () => g && g.opts.sommeil && g.phase === "play" && !g.emjiUsed &&
 
 function bidBox() {
   const o = bidOptions(g, ME);
-  const list = ["pass", ...["C", "D", "H", "S", "N", "A"].filter((k) => o.includes(k)), ...(o.includes("X") ? ["X"] : [])];
+  const list = [...(o.includes("pass") ? ["pass"] : []), ...["C", "D", "H", "S", "N", "A"].filter((k) => o.includes(k)), ...(o.includes("X") ? ["X"] : [])];
   return `<div class="bidbox">${list.map((b) => `<button data-b="${b}" class="${chipCls(b)}">${chipLab(b)}</button>`).join("")}</div>`;
 }
 
@@ -1069,7 +1088,7 @@ function handEnd(afterVerdict) {
       ${!over && !afterVerdict && canCall(g) && g.plays.some((p) => team(p.s) !== us) ? `<button class="btn blue" id="em">Appeler Emji</button>` : ""}
     </div>`, (ov, close) => {
       const nx = ov.querySelector("#nx");
-      if (nx) nx.onclick = () => { close(true); if (g.phase === "handEnd") { newHand(g); sel = null; push(); } render(); loop(); };
+      if (nx) nx.onclick = () => { close(true); if (pr && limitReached()) return tomorrow(); if (g.phase === "handEnd") { newHand(g); sel = null; push(); } render(); loop(); };
       const nm = ov.querySelector("#nm"); if (nm) nm.onclick = () => { close(true); restart(); };
       const em = ov.querySelector("#em"); if (em) em.onclick = () => { close(true); emjiStart(); };
     });
@@ -1081,7 +1100,7 @@ function menu() {
     ${[["krik", "＋", "Krik"], ["pepe", "🏅", "2 Pepe Victoire"], ["sommeil", "🛏", "Carte endormie"], ["teyse", "💀", "Teyse"]].map(([k, i, t]) =>
       `<div class="opt"><span class="ic">${i}</span><span>${t}</span><button class="sw ${g.opts[k] ? "on" : ""}" data-o="${k}"></button></div>`).join("")}
     <div class="opt"><span class="ic">🔊</span><span>Son</span><button class="sw ${sound ? "on" : ""}" id="snd"></button></div>
-    <p class="note">${MODE === "duo" ? "الفوز بجولة ضد شريكك: +10 في H❤️‍🔥T (3 في اليوم) · 2 Pepe: +5" : "الفوز بجولة ضد الحاسوب: +2 في H❤️‍🔥T (جولتان في اليوم)"}</p>
+    <p class="note">${MODE === "duo" ? "الفوز بجولة ضد شريكك: +10 في H❤️‍🔥T · 2 Pepe: +5 · 5 جولات في اليوم" : "الفوز بجولة ضد الحاسوب: +2 في H❤️‍🔥T (جولتان في اليوم) · 5 جولات في اليوم"}</p>
     <div class="row"><button class="btn" id="rl">Règles</button><button class="btn red" id="nm">Nouvelle partie</button><button class="btn dk" data-close>Fermer</button></div>`, (ov, close) => {
       ov.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => { const k = b.dataset.o; g.opts[k] = !g.opts[k]; b.classList.toggle("on", g.opts[k]); push(); }));
       ov.querySelector("#snd").onclick = (e) => { sound = !sound; e.target.classList.toggle("on", sound); try { localStorage.setItem("mr_snd", sound ? "1" : "0"); } catch {} };
@@ -1100,7 +1119,7 @@ async function restart() {
 function rules() {
   dlg(`<h2>Règles</h2><ul class="rules">
     <li>${MODE === "duo" ? "أنت ضد شريكك، ومع كل واحد منكما لاعب من الحاسوب أمامه." : "أنت وHamdi (فوق) ضد Sidi وAbdou."} 32 ورقة.</li>
-    <li>5 أوراق، ثم الكلام دورة واحدة: كل لاعب يتكلم مرة واحدة (♣ ← ♦ ← ♥ ← ♠ ← 100 ← Tout، أو Pass)، وينتهي الكلام عند الرابع. Coince على كلام الخصم يُنهي الكلام فوراً. ثم 3 أوراق أخرى.</li>
+    <li>5 أوراق، ثم الكلام دورة واحدة (المتكلم الأول لا يحق له Pass): كل لاعب يتكلم مرة واحدة (♣ ← ♦ ← ♥ ← ♠ ← 100 ← Tout، أو Pass)، وينتهي الكلام عند الرابع. Coince على كلام الخصم يُنهي الكلام فوراً. ثم 3 أوراق أخرى.</li>
     <li>اتبع اللون، واعلُ في الحَكَم وفي Tout. إذا لم يكن معك اللون اقطع بالحَكَم (إلا إذا كان شريكك رابحاً). <b>لا أحد مُجبَر</b>، لكن المخالفة غش.</li>
     <li><b>Emji</b>: اختر اللاعب ثم اللفّة ثم الورقة. غش فعلاً: +16 (لون) أو +26 (100 / Tout) لكم. ليس غشاً: تُحسب لهم.</li>
     <li><b>Carte Sommeil</b>: «نوّم» ورقة عند الخصم كان يجب أن يلعبها: إذا لعبها لا تساوي شيئاً. إذا كان خطأ: تُحسب لهم.</li>
@@ -1124,7 +1143,7 @@ async function boot() {
   let v;
   try { v = await rpc("belote_open", { mode: MODE }); }
   catch (e) { app.innerHTML = `<p style="text-align:center;margin-top:30vh">${/NOT_PAIRED/.test(e.message) ? "Pas encore de partenaire" : "📡 Erreur de connexion"}</p><p style="text-align:center"><a href="./" style="color:#fff">← H❤️‍🔥T</a></p>`; return; }
-  G = { id: v.id, ver: v.ver, me: v.me, players: v.players, seen: v.seen || [0, 0] };
+  G = { id: v.id, ver: v.ver, me: v.me, players: v.players, seen: v.seen || [0, 0], today: v.today ?? 0, limit: v.limit ?? 5 };
   ME = v.me;
   if (!v.state) {
     g = newMatch(OPTS);
@@ -1135,7 +1154,9 @@ async function boot() {
   } else { g = v.state; g.rnd = Math.random; }
   seenResult = resultKey(); seenParties = 0;
   animated = g.plays.length; dealtKey = "";
-  render(); loop(); startPoll(); award();
+  render(); startPoll(); award();
+  if (limitReached() && !(g.phase === "play" || (g.phase === "bid" && g.bids.length))) return tomorrow();
+  loop();
 }
 document.getElementById("rotSkip").onclick = () => document.getElementById("rot").classList.add("skip");
 document.getElementById("rotBack").onclick = goBack;
