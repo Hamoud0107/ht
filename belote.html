@@ -198,6 +198,8 @@ const PLAIN_ORD = { 7: 1, 8: 2, 9: 3, J: 4, Q: 5, K: 6, T: 7, A: 8 };
 const rawPts = (c, k) => (isTrump(c, k) ? TRUMP_PTS : PLAIN_PTS)[rankOf(c)];
 const ord = (c, k) => (isTrump(c, k) ? TRUMP_ORD : PLAIN_ORD)[rankOf(c)];
 const baseOf = (k) => (k === "A" || k === "N" ? 26 : 16);
+// نقاط Emji: 16/26، أو 32/52 إذا كانت اليد Coince
+const emjiPts = (g) => baseOf(g.k) * (g.bid && g.bid.dbl > 1 ? 2 : 1);
 const KRIK = 26, TARGET = 100;
 
 function newDeck(rnd = Math.random) {
@@ -280,6 +282,7 @@ function newMatch(opts = {}, rnd = Math.random) {
 }
 
 function newHand(g) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
   g.dealer = (g.dealer + 1) % 4;
   g.handNo++;
   g.deck = newDeck(g.rnd);
@@ -291,7 +294,7 @@ function newHand(g) {
   g.k = null; g.trick = []; g.lastTrick = null;
   g.won = [0, 0]; g.tricks = [0, 0];
   g.played = []; g.plays = []; g.dead = []; g.sleeps = [];
-  g.emjiUsed = false; g.cheated = {}; g.handResult = null; g.partieResult = null;
+  g.emjiUsed = false; g.emjiBan = []; g.cheated = {}; g.handResult = null; g.partieResult = null;
 }
 
 function bidOptions(g, s) {
@@ -305,6 +308,7 @@ function bidOptions(g, s) {
 
 // الكلام دورة واحدة: كل لاعب يتكلم مرة واحدة، وينتهي عند الرابع. Coince يُنهي الكلام فوراً.
 function doBid(g, s, b) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
   if (g.phase !== "bid" || g.turn !== s) throw new Error("NOT_TURN");
   if (!bidOptions(g, s).includes(b)) throw new Error("BAD_BID");
   g.bids.push({ s, b });
@@ -329,6 +333,7 @@ function startPlay(g) {
 const ptsOf = (g, c) => (g.dead.includes(c) ? 0 : rawPts(c, g.k));
 
 function play(g, s, c) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
   if (g.phase !== "play" || g.turn !== s) throw new Error("NOT_TURN");
   if (!g.hands[s].includes(c)) throw new Error("NOT_IN_HAND");
   const alt = legal(g.hands[s], g.trick, g.k, s, g.dead);
@@ -436,23 +441,53 @@ function proven(g, i) {
   return g.plays.some((q, j) => j > i && q.s === p.s && p.alt.includes(q.c));
 }
 
-function canCall(g) { return !g.emjiUsed && ["play", "handEnd"].includes(g.phase) && g.handResult?.outcome !== "teyse"; }
+function canCall(g, t) { return !g.emjiUsed && !(t !== undefined && (g.emjiBan || []).includes(t)) && ["play", "handEnd"].includes(g.phase) && g.handResult?.outcome !== "teyse"; }
 
 // ---------- Emji ----------
+// بعد اختيار اللاعب المتَّهم لا رجوع: اللعبة تتوقف حتى يختار المتّهِم ورقة
+function emjiLock(g, accuser, target) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
+  if (!canCall(g, team(accuser)) || team(target) === team(accuser)) throw new Error("NO_EMJI");
+  g.emjiLock = { by: accuser, target };
+}
 function emji(g, accuser, i) {
-  if (!canCall(g)) throw new Error("NO_EMJI");
+  if (g.emjiLock && (g.emjiLock.by !== accuser || g.emjiLock.decide)) throw new Error("EMJI_LOCK");
+  if (!canCall(g, team(accuser))) throw new Error("NO_EMJI");
   let p = g.plays[i];
   if (p && p.base) {                       // ورقة من وراء Base: هل تثبت غشاً سابقاً؟
     const j = g.plays.findIndex((q) => q.s === p.s && q.why && q.alt.includes(p.c));
     if (j >= 0) { i = j; p = g.plays[j]; }
   }
   if (!p || team(p.s) === team(accuser)) throw new Error("BAD_TARGET");
-  undoHandIfDone(g);
+  if (g.emjiLock && g.emjiLock.target !== p.s) throw new Error("BAD_TARGET");
   const cheat = !!p.why;
-  const winTeam = cheat ? team(accuser) : 1 - team(accuser);
-  const add = [0, 0]; add[winTeam] = baseOf(g.k);
+  const info = { accuser, target: p.s, c: p.c, n: p.n, why: p.why, cheat };
+  if (!cheat) {
+    // ليس غشاً: فريق المتَّهم يختار Contrer (يأخذ النقاط) أو يكمل اللعب
+    g.emjiLock = { by: accuser, target: p.s, decide: true, info };
+    return null;
+  }
+  undoHandIfDone(g);
+  g.emjiLock = null;
+  const add = [0, 0]; add[team(accuser)] = emjiPts(g);
   g.emjiUsed = true; g.trick = [];
-  finish(g, add, { outcome: "emji", emji: { accuser, target: p.s, c: p.c, n: p.n, why: p.why, cheat } });
+  finish(g, add, { outcome: "emji", emji: info });
+  return g.handResult;
+}
+
+// قرار فريق المتَّهم بعد Emji خاطئ: contrer=true يأخذ نقاط اليد، false يكمل اللعب
+function emjiDecide(g, s, contrer) {
+  const L = g.emjiLock;
+  if (!L || !L.decide || team(s) !== team(L.target)) throw new Error("NO_DECIDE");
+  g.emjiLock = null;
+  if (!contrer) {
+    g.emjiSkip = { ...L.info, hand: g.handNo };
+    return "continue";
+  }
+  undoHandIfDone(g);
+  const add = [0, 0]; add[team(L.target)] = emjiPts(g);
+  g.emjiUsed = true; g.trick = [];
+  finish(g, add, { outcome: "emji", emji: { ...L.info, contrer: true } });
   return g.handResult;
 }
 
@@ -475,6 +510,7 @@ function undoHandIfDone(g) {
 // ---------- Carte endormie ----------
 // accuser يعلن أن target يملك الورقة c وكان يجب أن يلعبها
 function sommeil(g, accuser, target, c) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
   if (!g.opts.sommeil || g.phase !== "play" || g.emjiUsed) throw new Error("NO_SOMMEIL");
   if (team(target) === team(accuser)) throw new Error("BAD_TARGET");
   const ok = g.hands[target].includes(c) && g.plays.some((p) => p.s === target && p.why && p.alt.includes(c));
@@ -503,6 +539,7 @@ function baseValid(g, s) {
   return true;
 }
 function base(g, s) {
+  if (g.emjiLock) throw new Error("EMJI_LOCK");
   if (g.phase !== "play" || g.turn !== s || g.trick.length) throw new Error("NO_BASE");
   const ok = baseValid(g, s);
   // الأوراق التي بقيت وراء Base تُكشف للجميع (ويمكن رؤيتها في Emji)
@@ -619,7 +656,8 @@ function choose(g, s, L) {
 
 // هل يضغط أحد لاعبي الحاسوب Emji الآن؟
 function botEmji(g, rnd = Math.random) {
-  if (!canCall(g) || g.phase === "bid") return null;
+  if (g.emjiLock) return null;
+  if (g.phase === "bid") return null;
   for (let i = 0; i < g.plays.length; i++) {
     const p = g.plays[i];
     if (!p.why || p.rolled || p.handled || !proven(g, i)) continue;
@@ -627,6 +665,7 @@ function botEmji(g, rnd = Math.random) {
     const bots = (g.botSeats || [1, 2, 3]).filter((b) => team(b) !== team(p.s));
     if (!bots.length) continue;
     const acc = bots[Math.floor(rnd() * bots.length)];
+    if (!canCall(g, team(acc))) continue;
     const partnerOfHuman = !(g.botSeats || [1, 2, 3]).includes((acc + 2) % 4);   // شريك إنسان: أقل انتباهاً
     if (rnd() < (partnerOfHuman ? 0.55 : 0.85)) return { accuser: acc, i };
   }
@@ -636,8 +675,8 @@ function botEmji(g, rnd = Math.random) {
 // الحاسوب يضغط Base إذا كانت أوراقه كلها لا تُغلب
 function botBase(g, s) { return g.phase === "play" && g.turn === s && !g.trick.length && g.hands[s].length >= 2 && baseValid(g, s); }
 
-const ENGINE = { SUITS, RANKS, newMatch, newHand, bidOptions, doBid, play, legal, emji, sommeil, base, baseValid, proven, botEmji, botBase, botBid, botPlay, sortHand, team, baseOf, canCall, KRIK };
-if (typeof module !== "undefined") module.exports = { SUITS, RANKS, CONTRACTS, KRIK, TARGET, newMatch, newHand, bidOptions, doBid, play, legal, trickWinner, whyIllegal,
+const ENGINE = { SUITS, RANKS, newMatch, newHand, bidOptions, doBid, play, legal, emji, emjiLock, emjiDecide, emjiPts, sommeil, base, baseValid, proven, botEmji, botBase, botBid, botPlay, sortHand, team, baseOf, canCall, KRIK };
+if (typeof module !== "undefined") module.exports = { SUITS, RANKS, CONTRACTS, KRIK, TARGET, newMatch, newHand, bidOptions, doBid, play, legal, trickWinner, whyIllegal, emjiLock, emjiDecide, emjiPts, canCall,
   emji, sommeil, base, baseValid, proven, botEmji, botBase, botBid, botPlay, sortHand, team, baseOf, ord, rawPts };
 
 </script>
@@ -651,7 +690,7 @@ const SYM = { C: "♣", D: "♦", H: "♥", S: "♠" };
 const KN = { C: "Trèfle", D: "Carreau", H: "Cœur", S: "Pique", N: "100", A: "Tout" };
 const RK = (r) => (r === "T" ? "10" : r);
 const red = (s) => s === "H" || s === "D";
-const { team, newMatch, newHand, bidOptions, doBid, play, emji, sommeil, base, botEmji, botBase, botBid, botPlay, sortHand, canCall, KRIK, SUITS, RANKS } = ENGINE;
+const { team, newMatch, newHand, bidOptions, doBid, play, emji, emjiLock, emjiDecide, emjiPts, sommeil, base, botEmji, botBase, botBid, botPlay, sortHand, canCall, KRIK, SUITS, RANKS } = ENGINE;
 const POS = ["s", "e", "n", "w"];
 const COL = ["#c0392b", "#1e5bd6", "#1b8a43", "#b8860b"];
 const BOTN = MODE === "duo" ? { 2: "Sidi", 3: "Abdou" } : { 1: "Abdou", 2: "Hamdi", 3: "Sidi" };
@@ -743,6 +782,11 @@ function applyRemote(v) {
   if (typeof v.today === "number") G.today = v.today;
   award();
   if (!old) { seenResult = resultKey(); seenParties = g.partieLog.length; render(); return loop(); }
+  if (g.emjiLock && !old.emjiLock && g.emjiLock.by !== ME) toast(`${nameOf(g.emjiLock.by)} : Emji ! ⏳`);
+  if (JSON.stringify(old.emjiLock || null) !== JSON.stringify(g.emjiLock || null)) {
+    if (old.emjiLock?.decide || g.emjiLock?.decide) closeDialogs();
+    if (old.emjiLock?.decide && !g.emjiLock && g.emjiSkip?.hand === g.handNo && g.emjiSkip.c === old.emjiLock.info.c) toast("Pas de triche · ▶ on continue");
+  }
   if (g.handNo !== old.handNo || (g.phase === "bid" && old.phase !== "bid")) { closeDialogs(); sel = null; }
   if (g.dead.length > old.dead.length) { const c = g.dead[g.dead.length - 1]; toast(`💤 ${RK(c[1])}${SYM[c[0]]} endormie`); }
   const rk = resultKey();
@@ -878,8 +922,8 @@ function render() {
   app.querySelectorAll(".hand .card").forEach((el) => (el.onclick = () => tapCard(el.dataset.c)));
   app.querySelectorAll("[data-b]").forEach((el) => (el.onclick = () => humanBid(el.dataset.b)));
 }
-const canEmji = () => g && canCall(g) && g.plays.some((p) => team(p.s) !== usT()) && !modal;
-const canSom = () => g && g.opts.sommeil && g.phase === "play" && !g.emjiUsed && !modal;
+const canEmji = () => g && !g.emjiLock && canCall(g, usT()) && g.plays.some((p) => team(p.s) !== usT()) && !modal;
+const canSom = () => g && !g.emjiLock && g.opts.sommeil && g.phase === "play" && !g.emjiUsed && !modal;
 
 function bidBox() {
   const o = bidOptions(g, ME);
@@ -891,6 +935,7 @@ function bidBox() {
 function loop() {
   clearTimeout(timer);
   if (!g || modal) return;
+  if (g.emjiLock) return g.emjiLock.decide ? emjiWait() : resumeEmji();
   if (g.phase === "handEnd" || g.phase === "over") return handEnd();
   if (busy || g.turn === ME || !isBot(g.turn) || !isDriver()) return;
   timer = setTimeout(botStep, g.phase === "bid" ? 850 : 700);
@@ -901,7 +946,7 @@ function afterBid(r) {
   push(); render(); loop();
 }
 function botStep() {
-  if (!g || modal || busy || !isBot(g.turn)) return;
+  if (!g || modal || busy || g.emjiLock || !isBot(g.turn)) return;
   if (g.phase === "bid") { const s = g.turn; return afterBid(doBid(g, s, botBid(g, s))); }
   if (g.phase !== "play") return;
   const s = g.turn;
@@ -913,8 +958,9 @@ function botStep() {
   }
   afterPlay(play(g, s, botPlay(g, s)));
 }
-function humanBid(b) { if (g.turn !== ME || g.phase !== "bid" || busy) return; afterBid(doBid(g, ME, b)); }
+function humanBid(b) { if (g.emjiLock) return toast("Emji en cours…"); if (g.turn !== ME || g.phase !== "bid" || busy) return; afterBid(doBid(g, ME, b)); }
 function tapCard(c) {
+  if (g.emjiLock) return toast("Emji en cours…");
   if (busy || modal || g.turn !== ME || g.phase !== "play") return;
   if (sel !== c) { sel = c; snd("tap"); return render(); }
   sel = null; afterPlay(play(g, ME, c));
@@ -964,7 +1010,54 @@ function pickPlayer(title, next) {
     <div class="row"><button class="btn dk" data-close style="flex:1">Fermer</button></div>`,
     (ov, close) => ov.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { close(true); next(+b.dataset.s); })));
 }
-function emjiStart() { if (canEmji()) pickPlayer("Sélectionner un joueur", emjiCard); }
+function emjiStart() {
+  if (!canEmji()) return;
+  // بعد اختيار اللاعب تُقفل اللعبة: لا رجوع، يجب اختيار ورقة وطلب Emji
+  pickPlayer("Sélectionner un joueur", (target) => {
+    try { emjiLock(g, ME, target); } catch { return toast("Emji impossible"); }
+    push(); emjiCard(target);
+  });
+}
+// يعيد فتح نافذة Emji إذا خرج المتّهِم أو أعاد تحميل الصفحة قبل أن يختار ورقة
+function resumeEmji() {
+  if (!g?.emjiLock || g.emjiLock.decide || g.emjiLock.by !== ME || document.querySelector(".ov.emjilock")) return;
+  closeDialogs(); emjiCard(g.emjiLock.target);
+}
+// Emji خاطئ: فريق المتَّهم يختار Contrer أو متابعة اللعب
+let decideTimer = null;
+const decider = () => { const L = g.emjiLock; return [0, 1, 2, 3].find((s) => team(s) === team(L.target) && !isBot(s)); };
+function emjiWait() {
+  const L = g.emjiLock, d = decider(), pts = emjiPts(g), e = L.info;
+  const card = `${nameOf(e.target)} · ${mini(e.c)} · ${e.n === "B" ? "Base" : "اللفّة " + e.n}`;
+  if (d === ME) {
+    if (document.querySelector(".ov.emjidecide")) return;
+    closeDialogs();
+    return dlg(`<h2>${ex} Emji</h2>
+      <p class="sub"><b>${nameOf(e.accuser)}</b> اتّهم ${card}</p>
+      <div class="why">✅ ليس غشاً! اختر:<br><b>Contrer</b>: تأخذون +${pts} وتنتهي اليد.<br><b>Continuer</b>: يكمل اللعب.</div>
+      <div class="row"><button class="btn blue" id="ctr">Contrer +${pts}</button><button class="btn dk" id="cnt">Continuer</button></div>`, (ov, close) => {
+        ov.classList.add("emjidecide");
+        const go = (c) => {
+          let r; try { r = emjiDecide(g, ME, c); } catch { return toast("Impossible"); }
+          close(true); push();
+          if (c) { seenResult = resultKey(); return showVerdict(r); }
+          toast("▶ Continuer"); render(); loop();
+        };
+        ov.querySelector("#ctr").onclick = () => go(true);
+        ov.querySelector("#cnt").onclick = () => go(false);
+      });
+  }
+  if (!document.querySelector(".ov.emjiwait")) {
+    dlg(`<h2>${ex} Emji</h2><p class="sub">${card}</p>
+      <div class="why">✅ ليس غشاً — ننتظر قرار ${d === undefined ? nameOf(e.target) : nameOf(d)}: Contrer أو Continuer ⏳</div>`, (ov) => ov.classList.add("emjiwait"));
+    clearTimeout(decideTimer);
+    if (d === undefined && isDriver()) decideTimer = setTimeout(() => {           // فريق المتَّهم كله حاسوب: يختار Contrer
+      if (!g.emjiLock?.decide) return;
+      const r = emjiDecide(g, g.emjiLock.target, true);
+      closeDialogs(); push(); seenResult = resultKey(); showVerdict(r);
+    }, 1400);
+  }
+}
 function emjiCard(target) {
   const tricks = {}; g.plays.forEach((p, i) => { (tricks[p.n] = tricks[p.n] || []).push({ ...p, i }); });
   const keys = [1, 2, 3, 4, 5, 6, 7, 8, ...(tricks.B ? ["B"] : [])];
@@ -976,16 +1069,20 @@ function emjiCard(target) {
     ov.querySelector(".hint").textContent = cur === "B" ? `أوراق ${nameOf(target)} التي بقيت وراء Base — اختر الورقة التي كان يجب أن يلعبها` : "";
     ov.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === String(cur)));
     ov.querySelector("#call").disabled = pick === null;
-    ov.querySelectorAll(".cards [data-i]").forEach((el) => (el.onclick = () => { pick = +el.dataset.i; draw(ov); }));
+    ov.querySelectorAll(".cards [data-i]").forEach((el) => (el.onclick = () => { if (el.classList.contains("off")) return; pick = +el.dataset.i; draw(ov); }));
   };
   dlg(`<h2>${ex} Sélectionner la carte Emji</h2><p class="sub">${nameOf(target)}</p><div class="cards"></div><p class="note hint"></p>
     <div class="tabs">${keys.map((k) => `<button data-t="${k}" ${tricks[k] ? "" : "disabled"} ${k === "B" ? 'style="width:auto;padding:0 14px;border-radius:999px;background:#a00020"' : ""}>${k === "B" ? "Base" : k}</button>`).join("")}</div>
-    <div class="row"><button class="btn blue" id="call">Appeler Emji</button><button class="btn dk" data-close>Fermer</button></div>`, (ov, close) => {
+    <p class="note">⚠️ لا يمكن التراجع: اختر ورقة ثم Appeler Emji</p>
+    <div class="row"><button class="btn blue" id="call" style="flex:1">Appeler Emji</button></div>`, (ov, close) => {
+      ov.classList.add("emjilock");
       ov.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { cur = b.dataset.t === "B" ? "B" : +b.dataset.t; pick = null; draw(ov); }));
       ov.querySelector("#call").onclick = () => {
         if (pick === null) return;
+        let r;
+        try { r = emji(g, ME, pick); } catch { return toast("Emji impossible"); }
         close(true);
-        try { emji(g, ME, pick); } catch { return toast("Emji impossible"); }
+        if (r === null) { push(); render(); return loop(); }   // ليس غشاً: ننتظر قرار فريق المتَّهم
         busy = false; showLast = false; collect = -1; sel = null;
         push(); seenResult = resultKey(); showVerdict(g.handResult);
       };
@@ -1006,7 +1103,7 @@ function showVerdict(h, plays = g.plays) {
     const later = plays.find((q, j) => j > i && q.s === p.s && p.alt.includes(q.c));
     const why = !p.alt.length && e.cheat ? `<b>${nameOf(e.target)}</b> ${WHY[e.why] ? WHY[e.why]({ led: p.led || e.c }) : ""}.` : e.cheat
       ? `<b>${nameOf(e.target)}</b> لعب ${mini(p.c)} في ${p.n === "B" ? "Base" : "اللفّة " + p.n}${p.led ? ` (الطلب ${mini(p.led)})` : ""}، و${WHY[e.why](p)}${later ? (later.base ? `، بدليل أن ${mini(later.c)} كانت معه وراء Base` : `، بدليل أنه لعب ${mini(later.c)} بعدها`) : `. كان معه: ${p.alt.map(mini).join(" ")}`}.`
-      : `ورقة ${mini(p.c)} ${p.base ? `لا تثبت أن <b>${nameOf(e.target)}</b> غشّ.` : `التي لعبها <b>${nameOf(e.target)}</b> في اللفّة ${p.n} كانت صحيحة.`}`;
+      : (e.contrer ? `<b>${nameOf(e.target)}</b> : Contrer ! ` : "") + `ورقة ${mini(p.c)} ${p.base ? `لا تثبت أن <b>${nameOf(e.target)}</b> غشّ.` : `التي لعبها <b>${nameOf(e.target)}</b> في اللفّة ${p.n} كانت صحيحة.`}`;
     return dlg(`<h2>${ex} Emji</h2>
       <div class="verd">
         <div class="box"><div class="hd a">Annonceur</div><div class="in"><div class="who">${avHtml(e.accuser)}${nameOf(e.accuser)}</div></div>
@@ -1085,10 +1182,10 @@ function handEnd(afterVerdict) {
     ${krikNote}${note}
     <div class="row">
       ${over ? `<button class="btn blue" id="nm">Nouvelle partie</button>` : `<button class="btn" id="nx">Prochaine Manche</button>`}
-      ${!over && !afterVerdict && canCall(g) && g.plays.some((p) => team(p.s) !== us) ? `<button class="btn blue" id="em">Appeler Emji</button>` : ""}
+      ${!over && !afterVerdict && !g.emjiLock && canCall(g, us) && g.plays.some((p) => team(p.s) !== us) ? `<button class="btn blue" id="em">Appeler Emji</button>` : ""}
     </div>`, (ov, close) => {
       const nx = ov.querySelector("#nx");
-      if (nx) nx.onclick = () => { close(true); if (pr && limitReached()) return tomorrow(); if (g.phase === "handEnd") { newHand(g); sel = null; push(); } render(); loop(); };
+      if (nx) nx.onclick = () => { if (g.emjiLock) return toast("Emji en cours…"); close(true); if (pr && limitReached()) return tomorrow(); if (g.phase === "handEnd") { newHand(g); sel = null; push(); } render(); loop(); };
       const nm = ov.querySelector("#nm"); if (nm) nm.onclick = () => { close(true); restart(); };
       const em = ov.querySelector("#em"); if (em) em.onclick = () => { close(true); emjiStart(); };
     });
@@ -1121,7 +1218,7 @@ function rules() {
     <li>${MODE === "duo" ? "أنت ضد شريكك، ومع كل واحد منكما لاعب من الحاسوب أمامه." : "أنت وHamdi (فوق) ضد Sidi وAbdou."} 32 ورقة.</li>
     <li>5 أوراق، ثم الكلام دورة واحدة (المتكلم الأول لا يحق له Pass): كل لاعب يتكلم مرة واحدة (♣ ← ♦ ← ♥ ← ♠ ← 100 ← Tout، أو Pass)، وينتهي الكلام عند الرابع. Coince على كلام الخصم يُنهي الكلام فوراً. ثم 3 أوراق أخرى.</li>
     <li>اتبع اللون، واعلُ في الحَكَم وفي Tout. إذا لم يكن معك اللون اقطع بالحَكَم (إلا إذا كان شريكك رابحاً). <b>لا أحد مُجبَر</b>، لكن المخالفة غش.</li>
-    <li><b>Emji</b>: اختر اللاعب ثم اللفّة ثم الورقة. غش فعلاً: +16 (لون) أو +26 (100 / Tout) لكم. ليس غشاً: تُحسب لهم.</li>
+    <li><b>Emji</b>: اختر اللاعب ثم اللفّة ثم الورقة. بعد اختيار اللاعب لا رجوع: تتوقف اللعبة حتى تختار ورقة. غش فعلاً: +16 (لون) أو +26 (100 / Tout) لكم، و+32 / +52 في Coince. ليس غشاً: يختار فريق المتَّهم Contrer (يأخذ نفس النقاط) أو Continuer (يكمل اللعب).</li>
     <li><b>Carte Sommeil</b>: «نوّم» ورقة عند الخصم كان يجب أن يلعبها: إذا لعبها لا تساوي شيئاً. إذا كان خطأ: تُحسب لهم.</li>
     <li><b>Base</b>: إذا كانت كل أوراقك لا يغلبها شيء، اضغط Base لتأخذ كل الباقي. خطأ: تُحسب لهم.</li>
     <li>اليد = 16 (لون) أو 26 (100 / Tout). Dedans: الخصم يأخذ الكل. Coince: الفائز 32 أو 52.</li>
