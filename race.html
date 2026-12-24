@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f0b35a">
+<title>🐪 سباق الجِمال · H❤️‍🔥T</title>
+<link rel="icon" href="icon-32.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#f0b35a;color:#fff;font:700 15px/1.35 -apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
+.hud > *{pointer-events:auto}
+.ib{width:42px;height:42px;border-radius:14px;background:rgba(60,30,10,.55);display:grid;place-items:center;font-size:20px;backdrop-filter:blur(6px)}
+.track{flex:1;height:30px;border-radius:15px;background:rgba(60,30,10,.45);position:relative;overflow:visible}
+.track i{position:absolute;top:50%;transform:translate(-50%,-50%) scaleX(-1);font-style:normal;font-size:22px;transition:left .15s linear}
+.track b{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:16px}
+.clock{min-width:76px;text-align:center;padding:6px 10px;border-radius:14px;background:rgba(60,30,10,.55);font-variant-numeric:tabular-nums;direction:ltr}
+.say{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:6;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.95);color:#5a2d0c;
+  font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.2);opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap;pointer-events:none}
+.say.on{opacity:1;transform:translateX(-50%) scale(1.05)}
+.pad{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:flex-end;gap:10px;z-index:5}
+.foot{flex:1;height:min(24vh,130px);border-radius:26px;font-size:40px;background:linear-gradient(#fff6e5,#f3d9a8);color:#6b3410;box-shadow:0 8px 0 #b97a3a,0 12px 20px rgba(0,0,0,.25);
+  display:grid;place-items:center;line-height:1}
+.foot small{display:block;font-size:14px;margin-top:4px}
+.foot:active,.foot.hit{transform:translateY(6px);box-shadow:0 2px 0 #b97a3a,0 4px 10px rgba(0,0,0,.25)}
+.foot.next{outline:4px solid rgba(255,255,255,.9);outline-offset:-4px}
+.mid{display:flex;flex-direction:column;gap:10px;width:min(26vw,120px)}
+.act{height:min(11vh,60px);border-radius:20px;font-size:22px;background:linear-gradient(#4fc3f7,#1e88e5);box-shadow:0 6px 0 #0d5aa7,0 10px 16px rgba(0,0,0,.25)}
+.act.spit{background:linear-gradient(#9ccc65,#558b2f);box-shadow:0 6px 0 #33691e,0 10px 16px rgba(0,0,0,.25)}
+.act:active{transform:translateY(4px);box-shadow:0 2px 0 #0d5aa7}
+.act[disabled]{opacity:.45}
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(60,25,5,.45);backdrop-filter:blur(3px);padding:16px}
+.box{width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#fff8ec;color:#4a250b;border-radius:28px;padding:22px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);direction:rtl}
+.box h2{margin:0 0 6px;font-size:26px}
+.box p{margin:8px 0;color:#7a4a22;font-weight:600}
+.big{font-size:64px;line-height:1;margin:6px 0}
+.btn{display:block;width:100%;margin-top:10px;padding:15px;border-radius:18px;font-size:18px;background:linear-gradient(#ff8a3d,#e85d04);color:#fff;box-shadow:0 5px 0 #a23e00}
+.btn.alt{background:#f1dfc3;color:#6b3410;box-shadow:0 5px 0 #c9a678}
+.btn.blue{background:linear-gradient(#4fc3f7,#1e88e5);box-shadow:0 5px 0 #0d5aa7}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+.res{display:flex;gap:10px;margin:14px 0}
+.res div{flex:1;background:#f6e6cc;border-radius:18px;padding:10px 6px}
+.res div.win{background:#ffe08a;outline:3px solid #f2a900}
+.res b{display:block;font-size:22px;direction:ltr}
+.res span{font-size:13px;color:#8a5a2b}
+.cd{position:fixed;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none;font-size:min(34vw,220px);color:#fff;text-shadow:0 8px 0 #c2410c,0 14px 30px rgba(0,0,0,.3)}
+.cd span{animation:pop .9s ease-out both}
+@keyframes pop{0%{transform:scale(2.2);opacity:0}30%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
+.splat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(circle at 30% 40%,rgba(120,200,60,.75) 0 9%,transparent 9.5%),radial-gradient(circle at 62% 55%,rgba(120,200,60,.7) 0 13%,transparent 13.5%),
+  radial-gradient(circle at 48% 25%,rgba(150,220,80,.7) 0 6%,transparent 6.5%),radial-gradient(circle at 75% 30%,rgba(120,200,60,.6) 0 5%,transparent 5.5%)}
+.splat.on{opacity:1}
+.help{font-size:14px;text-align:right;background:#f6e6cc;border-radius:16px;padding:10px 14px;margin:10px 0;line-height:1.7}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="splat" id="splat"></div>
+<div class="hud" id="hud" hidden>
+  <button class="ib" id="bBack">✕</button>
+  <div class="track" id="trk"><b>🏁</b><i id="pO">🐫</i><i id="pM">🐪</i></div>
+  <div class="clock" id="clk">0:00.0</div>
+  <button class="ib" id="bSnd">🔊</button>
+</div>
+<div class="say" id="say"></div>
+<div class="pad" id="pad" hidden>
+  <button class="foot" id="fL">🦶<small>يسار</small></button>
+  <div class="mid">
+    <button class="act spit" id="bSpit" hidden>💦 <span id="nSpit">3</span></button>
+    <button class="act" id="bJump">⤴️</button>
+  </div>
+  <button class="foot" id="fR">🦶<small>يمين</small></button>
+</div>
+<div class="cd" id="cd"></div>
+<div id="ovs"></div>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+// ================== الإعدادات ==================
+const L = 800;                       // طول السباق بالمتر
+const Q = new URLSearchParams(location.search);
+const PRACTICE = Q.has("practice");
+const sb = PRACTICE ? null : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (q) => document.querySelector(q);
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+
+// ================== الخادم ==================
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message || "ERR");
+  return data;
+}
+function goBack() {
+  try { sessionStorage.setItem("ht_back", "games"); } catch {}
+  location.href = "./";
+}
+
+// ================== الأصوات (مُركّبة، بلا ملفات) ==================
+let AC = null, sound = true;
+try { sound = localStorage.getItem("cr_snd") !== "0"; } catch {}
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (AC?.state === "suspended") AC.resume(); return AC; }
+function tone(f0, f1, dur, type = "sine", vol = 0.2, delay = 0) {
+  if (!sound || !ac()) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol = 0.25, hp = 800) {
+  if (!sound || !ac()) return;
+  const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const f = AC.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp;
+  const g = AC.createGain(); g.gain.value = vol; n.buffer = b; n.connect(f).connect(g).connect(AC.destination); n.start();
+}
+const SND = {
+  step: () => tone(140, 70, 0.08, "triangle", 0.18),
+  blaa: () => {                                       // «بلااااا» الجمل
+    if (!sound || !ac()) return;
+    const t = AC.currentTime, o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(260, t); o.frequency.linearRampToValueAtTime(150, t + 0.7);
+    lfo.frequency.value = 22; lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+    const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1100;
+    o.connect(f).connect(g).connect(AC.destination); o.start(t); lfo.start(t); o.stop(t + 0.8); lfo.stop(t + 0.8);
+  },
+  jump: () => tone(300, 900, 0.25, "square", 0.08),
+  date: () => { tone(700, 1200, 0.1, "sine", 0.15); tone(900, 1500, 0.1, "sine", 0.12, 0.08); },
+  trip: () => { tone(400, 60, 0.5, "triangle", 0.2); noise(0.3, 0.15, 300); },
+  oops: () => tone(500, 250, 0.18, "sine", 0.15),
+  spit: () => { noise(0.25, 0.3, 1500); tone(900, 200, 0.15, "square", 0.05); },
+  beep: (hi) => tone(hi ? 1320 : 660, hi ? 1320 : 660, hi ? 0.5 : 0.2, "square", 0.1),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.25, "triangle", 0.15, i * 0.13)),
+  lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, f * 0.98, 0.3, "triangle", 0.13, i * 0.18)),
+};
+
+// ================== المسار (نفس العقبات للاثنين) ==================
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function course(seed) {
+  const r = rng(seed), bushes = [], dates = [], deco = [];
+  let x = 70; while ((x += 55 + r() * 75) < L - 30) bushes.push(Math.round(x));
+  x = 35; while ((x += 75 + r() * 85) < L - 20) if (!bushes.some((b) => Math.abs(b - x) < 14)) dates.push(Math.round(x));
+  for (let i = 0; i < 70; i++) deco.push({ x: r() * (L + 200) - 60, k: Math.floor(r() * 5), s: 0.6 + r() * 0.7 });
+  return { bushes, dates, deco };
+}
+
+// ================== حالة الجمل ==================
+const S_RUN = 0, S_SIT = 1, S_TRIP = 2, S_JUMP = 3;
+function newCamel() {
+  return { d: 0, v: 0, phase: 0, state: S_RUN, until: 0, jumpT: 0, last: "", taps: [], boost: 0, slow: 0, wob: 0, eaten: new Set(), hit: new Set(), idle: 0, mood: "" };
+}
+const me = newCamel();
+let other = null;                 // الجمل الآخر (مباشر أو شبح)
+let C = course(1);
+let G = null;                     // معلومات السباق من الخادم
+let phase = "intro";              // intro | lobby | count | run | finish
+let t0 = 0, now = 0, finishMs = 0, ghostRec = [], lastRec = 0;
+let spits = 3, spitCd = 0, spitSent = 0, spitSeen = 0, mySpitFx = [];
+let names = { me: "أنا", other: "" }, otherLabel = "", colors = { me: "#1e88e5", other: "#e91e63" };
+let liveOther = { d: 0, v: 0, s: 0, at: 0, f: null }, posT = null;
+
+const LINES = {
+  start: ["يلا يا الجمل! 🐪", "انطلق! 💨"],
+  angry: ["😤 الجمل زعلان! خفّف شوية", "😤 قال: ما نمشي!", "😤 بلاااا! على مهلك", "😤 الجمل جلس… بالراحة!"],
+  trip: ["🤣 طاح الجمل!", "🤣 دحرجة!", "🌵 شوف الشجرة يا رجل!", "🤣 الجمل تعثّر بكرامته"],
+  stumble: ["🤦 نفس الرجل مرتين؟", "🦶 بدّل الرجل!", "😵 الجمل تلخبط"],
+  date: ["😋 تمر! سرعة", "🌴 نيام نيام!", "⚡ طاقة التمر!"],
+  spat: ["🤢 تفّو! بصقة في الوجه", "💦 يا ساتر… بصقة!"],
+  spitOut: ["💦 تفّو عليها!", "💦 خذي هذي!", "💦 بصقة مباشرة!"],
+  pass: ["🔥 تجاوزتـ{o}!", "🔥 باي باي {o}!"],
+  passed: ["😱 {o} سبقك!", "😱 {o} قدّامك!"],
+  idle: ["😴 الجمل نام؟", "🦶 اضغط الرجلين!"],
+  near: ["🏁 قربت! آخر 100 متر", "🏁 هيا هيا!"],
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+let sayT = null, sayAt = 0;
+function say(k, force) {
+  const t = performance.now();
+  if (!force && t - sayAt < 1600) return;
+  sayAt = t;
+  const el = $("#say");
+  el.textContent = (LINES[k] ? pick(LINES[k]) : k).replace("{o}", names.other);
+  el.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove("on"), 1500);
+}
+
+// ================== التحكم ==================
+const MAXV = 14, BOOSTV = 19, SLOWV = 6, IMP = 2.05, DECAY = 0.72;
+function tap(foot) {
+  if (phase !== "run") return;
+  ac();
+  const t = now, c = me;
+  $(foot === "L" ? "#fL" : "#fR").classList.add("hit");
+  setTimeout(() => $(foot === "L" ? "#fL" : "#fR").classList.remove("hit"), 80);
+  if (c.state === S_SIT || c.state === S_TRIP) return;
+  if (c.taps.length && t - c.taps[c.taps.length - 1] < 55) return;          // لمسة مزدوجة
+  c.taps.push(t); if (c.taps.length > 6) c.taps.shift();
+  // سرعة مبالغ فيها: الجمل يغضب ويجلس
+  const n = c.taps.length;
+  if (n >= 5 && t - c.taps[n - 5] < 430) {
+    c.state = S_SIT; c.until = t + 1500; c.v = 0; c.taps = []; c.last = ""; SND.blaa(); say("angry", true); vib(80); return;
+  }
+  if (c.last === foot) {                                                      // نفس الرجل مرتين
+    c.v *= 0.45; c.wob = t + 380; c.last = ""; SND.oops(); say("stumble"); return;
+  }
+  c.last = foot; c.idle = t;
+  const cap = c.slow > t ? SLOWV : c.boost > t ? BOOSTV : MAXV;
+  c.v = Math.min(cap, c.v + (c.boost > t ? IMP * 1.35 : IMP));
+  SND.step();
+  updNext();
+}
+function jump() {
+  if (phase !== "run") return;
+  const c = me;
+  if (c.state !== S_RUN) return;
+  c.state = S_JUMP; c.jumpT = now; c.until = now + 720; SND.jump();
+}
+function spit() {
+  if (phase !== "run" || !G || G.mode !== "live" || spits <= 0 || spitCd > now) return;
+  spits--; spitCd = now + 5000; spitSent++;
+  mySpitFx.push({ t: now });
+  $("#nSpit").textContent = spits; $("#bSpit").disabled = true; setTimeout(() => ($("#bSpit").disabled = spits <= 0), 5000);
+  SND.spit(); say("spitOut", true); pushPos(true);
+}
+function vib(ms) { try { navigator.vibrate?.(ms); } catch {} }
+function updNext() {
+  $("#fL").classList.toggle("next", me.last !== "L");
+  $("#fR").classList.toggle("next", me.last !== "R");
+}
+function bindPad() {
+  const on = (id, fn) => { const el = $(id); el.addEventListener("touchstart", (e) => { e.preventDefault(); fn(); }, { passive: false }); el.addEventListener("mousedown", (e) => { e.preventDefault(); fn(); }); };
+  on("#fL", () => tap("L")); on("#fR", () => tap("R")); on("#bJump", jump); on("#bSpit", spit);
+  addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.key === "ArrowLeft" || e.key === "a") tap("L");
+    else if (e.key === "ArrowRight" || e.key === "d") tap("R");
+    else if (e.key === " " || e.key === "ArrowUp" || e.key === "w") jump();
+    else if (e.key === "s") spit();
+  });
+}
+
+// ================== الفيزياء ==================
+function stepMe(dt) {
+  const c = me, t = now;
+  if ((c.state === S_SIT || c.state === S_TRIP) && t >= c.until) { c.state = S_RUN; c.idle = t; }
+  if (c.state === S_JUMP && t >= c.until) c.state = S_RUN;
+  if (c.state === S_RUN || c.state === S_JUMP) {
+    const cap = c.slow > t ? SLOWV : c.boost > t ? BOOSTV : MAXV;
+    c.v = Math.min(c.v, cap + 2) * Math.exp(-DECAY * dt * (c.state === S_JUMP ? 0.4 : 1));
+    if (c.v < 0.05) c.v = 0;
+  } else c.v = 0;
+  const d0 = c.d;
+  c.d += c.v * dt;
+  c.phase += c.v * dt * 1.15;
+  // العقبات
+  if (c.state !== S_JUMP) for (const b of C.bushes) {
+    if (!c.hit.has(b) && d0 < b - 0.6 && c.d >= b - 0.6) {
+      c.hit.add(b); c.d = b - 0.8; c.v = 0; c.state = S_TRIP; c.until = t + 1150; c.taps = []; c.last = "";
+      SND.trip(); vib(120); say("trip", true); break;
+    }
+  }
+  for (const x of C.dates) if (!c.eaten.has(x) && d0 < x && c.d >= x) { c.eaten.add(x); c.boost = t + 2600; SND.date(); say("date", true); }
+  if (c.v < 0.3 && c.state === S_RUN && t - c.idle > 3500) { c.idle = t; say("idle"); }
+  if (d0 < L - 100 && c.d >= L - 100) say("near");
+}
+// الشبح: يعيد تشغيل تسجيل السباق (عيّنة كل 100ms: المسافة×10 ×4 + الحالة)
+function ghostAt(rec, ms) {
+  if (!rec?.length) return { d: 0, s: 0 };
+  const i = ms / 100, a = Math.floor(i);
+  if (a >= rec.length - 1) { const v = rec[rec.length - 1]; return { d: Math.floor(v / 4) / 10, s: v % 4, done: true }; }
+  const v0 = rec[Math.max(0, a)], v1 = rec[a + 1], f = i - a;
+  const d0 = Math.floor(v0 / 4) / 10, d1 = Math.floor(v1 / 4) / 10;
+  return { d: d0 + (d1 - d0) * f, s: v0 % 4, v: (d1 - d0) * 10 };
+}
+function stepOther(dt, ms) {
+  if (!other) return;
+  const o = other;
+  let target, st = 0;
+  if (o.ghost) { const g = ghostAt(o.ghost, ms); target = g.d; st = g.s; }
+  else {                                                     // مباشر: نتوقّع الموقع بين التحديثات
+    const age = Math.min(800, performance.now() - liveOther.at);
+    target = liveOther.f ? L : Math.min(L, liveOther.d + (liveOther.s === S_RUN || liveOther.s === S_JUMP ? liveOther.v * age / 1000 : 0));
+    st = liveOther.s;
+  }
+  const prev = o.d;
+  o.d += (target - o.d) * Math.min(1, dt * 8);
+  o.v = Math.max(0, (o.d - prev) / Math.max(dt, 0.001));
+  o.phase += o.v * dt * 1.15;
+  if (st === S_JUMP && o.state !== S_JUMP) o.jumpT = now;
+  o.state = st;
+}
+
+// ================== الرسم ==================
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", resize);
+
+const PPM = () => Math.max(26, Math.min(W, H * 1.6) / 22);        // بكسل لكل متر
+function lanes() {
+  const pad = Math.min(H * 0.24, 140) + 10;                        // مكان الأزرار
+  const top = H * 0.36, bot = H - pad;
+  return { far: top + (bot - top) * 0.34, near: top + (bot - top) * 0.9, horizon: top };
+}
+function draw() {
+  const ppm = PPM(), cam = me.d - (W * 0.3) / ppm, ln = lanes();
+  // السماء
+  const sky = ctx.createLinearGradient(0, 0, 0, ln.horizon);
+  sky.addColorStop(0, "#7ec8f0"); sky.addColorStop(1, "#ffe4b0");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, ln.horizon + 2);
+  // الشمس
+  ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(W * 0.82, ln.horizon * 0.42, Math.min(W, H) * 0.07, 0, 7); ctx.fill();
+  ctx.fillStyle = "rgba(255,243,176,.35)"; ctx.beginPath(); ctx.arc(W * 0.82, ln.horizon * 0.42, Math.min(W, H) * 0.11, 0, 7); ctx.fill();
+  // كثبان بعيدة (منظور)
+  dunes(cam * ppm * 0.15, ln.horizon, ln.horizon * 0.25, "#f6c27a", 0.0021);
+  dunes(cam * ppm * 0.35, ln.horizon + 4, ln.horizon * 0.15, "#eeaa5c", 0.0037);
+  // الرمل
+  const sand = ctx.createLinearGradient(0, ln.horizon, 0, H);
+  sand.addColorStop(0, "#f3b864"); sand.addColorStop(1, "#e89a45");
+  ctx.fillStyle = sand; ctx.fillRect(0, ln.horizon, W, H - ln.horizon);
+  // خطوط المسارين
+  for (const [y, sc] of [[ln.far, 0.62], [ln.near, 1]]) {
+    ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fillRect(0, y - 3 * sc, W, 6 * sc);
+  }
+  // علامات المسافة + خط النهاية
+  const sx = (d, sc = 1) => W * 0.3 + (d - me.d) * ppm * (sc === 1 ? 1 : 1);
+  ctx.font = `800 ${Math.round(ppm * 0.55)}px system-ui`; ctx.textAlign = "center";
+  for (let m = 100; m < L; m += 100) {
+    const x = sx(m); if (x < -50 || x > W + 50) continue;
+    ctx.fillStyle = "rgba(120,60,10,.35)"; ctx.fillRect(x - 2, ln.horizon + 8, 4, H);
+    ctx.fillStyle = "#7a3d0a"; ctx.fillText(m + "m", x, ln.horizon + ppm * 0.9);
+  }
+  const fx = sx(L);
+  if (fx > -80 && fx < W + 200) finishLine(fx, ln, ppm);
+  // زينة (صبّار، حجارة، خيام)
+  for (const o of C.deco) { const x = sx(o.x); if (x > -60 && x < W + 60) decor(x, ln.horizon + 10 + (o.k % 2) * 6, o.k, o.s * ppm * 0.03); }
+  // العقبات والتمر للمسارين
+  for (const [y, sc, c] of [[ln.far, 0.62, other], [ln.near, 1, me]]) {
+    if (!c && sc !== 1) continue;
+    for (const b of C.bushes) { const x = sx(b); if (x > -60 && x < W + 60) bush(x, y, ppm * sc, c && c.hit?.has(b)); }
+    for (const d of C.dates) { const x = sx(d); if (x > -40 && x < W + 40 && !(c === me ? me.eaten.has(d) : (c && c.d > d))) date(x, y, ppm * sc); }
+  }
+  // الجملان: البعيد أولاً
+  if (other) camel(sx(other.d), ln.far, ppm * 0.62, other, colors.other, otherLabel || names.other, other.ghost ? 0.55 : 1);
+  camel(W * 0.3, ln.near, ppm, me, colors.me, names.me, 1);
+  // البصقات الطائرة
+  mySpitFx = mySpitFx.filter((s) => now - s.t < 600);
+  for (const s of mySpitFx) {
+    const k = (now - s.t) / 600, x0 = W * 0.3 + ppm * 1.6, y0 = ln.near - ppm * 2.6, x1 = other ? sx(other.d) : x0 + 200, y1 = ln.far - ppm * 1.4;
+    ctx.fillStyle = "#8bc34a";
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * (k - i * 0.04), y0 + (y1 - y0) * (k - i * 0.04) - Math.sin(k * Math.PI) * 50, ppm * (0.22 - i * 0.04), 0, 7); ctx.fill(); }
+  }
+}
+function dunes(off, base, h, col, f) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, base);
+  for (let x = 0; x <= W + 10; x += 10) { const X = x + off; ctx.lineTo(x, base - h * (0.55 + 0.25 * Math.sin(X * f) + 0.2 * Math.sin(X * f * 2.3 + 1))); }
+  ctx.lineTo(W, base + 2); ctx.lineTo(0, base + 2); ctx.fill();
+}
+function finishLine(x, ln, ppm) {
+  const sq = ppm * 0.4;
+  for (let y = ln.horizon + 10, i = 0; y < H; y += sq, i++) {
+    ctx.fillStyle = i % 2 ? "#222" : "#fff"; ctx.fillRect(x, y, sq, sq);
+    ctx.fillStyle = i % 2 ? "#fff" : "#222"; ctx.fillRect(x + sq, y, sq, sq);
+  }
+  // لافتة + جمهور
+  ctx.fillStyle = "#c62828"; ctx.fillRect(x - ppm * 0.2, ln.horizon - ppm * 3.2, ppm * 0.3, ppm * 3.4); ctx.fillRect(x + ppm * 3.4, ln.horizon - ppm * 3.2, ppm * 0.3, ppm * 3.4);
+  ctx.fillStyle = "#ffeb3b"; ctx.fillRect(x - ppm * 0.2, ln.horizon - ppm * 3.4, ppm * 3.9, ppm * 1.1);
+  ctx.fillStyle = "#b71c1c"; ctx.font = `900 ${Math.round(ppm * 0.7)}px system-ui`; ctx.textAlign = "center";
+  ctx.fillText("🏁 النهاية", x + ppm * 1.75, ln.horizon - ppm * 2.6);
+  ctx.font = `${Math.round(ppm * 0.9)}px system-ui`;
+  const crowd = ["🙌", "😄", "👏", "🥳", "😂", "👳", "🧕", "🎉"];
+  for (let i = 0; i < 8; i++) ctx.fillText(crowd[i], x + ppm * (4.5 + i * 1.1), ln.horizon - ppm * 0.2 + Math.sin(now / 150 + i) * ppm * 0.15);
+}
+function decor(x, y, k, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (k === 0 || k === 3) {                       // صبّار
+    ctx.fillStyle = "#4e8f3a"; ctx.fillRect(-6, -50, 12, 50); ctx.fillRect(-20, -34, 8, 18); ctx.fillRect(-20, -22, 18, 7); ctx.fillRect(12, -40, 8, 16); ctx.fillRect(4, -30, 16, 7);
+  } else if (k === 1) {                           // حجر
+    ctx.fillStyle = "#b98a5a"; ctx.beginPath(); ctx.ellipse(0, -8, 22, 12, 0, 0, 7); ctx.fill();
+  } else if (k === 2) {                           // خيمة
+    ctx.fillStyle = "#fff3e0"; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(0, -36); ctx.lineTo(40, 0); ctx.fill();
+    ctx.fillStyle = "#8d4e1a"; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, -18); ctx.lineTo(8, 0); ctx.fill();
+  } else {                                        // نخلة
+    ctx.fillStyle = "#8d5a2b"; ctx.fillRect(-4, -70, 8, 70);
+    ctx.fillStyle = "#3d8b37"; for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(0, -70); ctx.rotate(-1.5 + i * 0.75); ctx.beginPath(); ctx.ellipse(18, 0, 22, 6, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  }
+  ctx.restore();
+}
+function bush(x, y, ppm, hit) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(0, 2, ppm * 0.9, ppm * 0.18, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = hit ? "#8a9a4a" : "#5d8b2f";
+  for (const [dx, dy, r] of [[-0.45, -0.35, 0.45], [0.35, -0.4, 0.5], [0, -0.75, 0.5], [0.05, -0.25, 0.55]]) { ctx.beginPath(); ctx.arc(dx * ppm, dy * ppm, r * ppm, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "#e53935"; for (const [dx, dy] of [[-0.3, -0.6], [0.3, -0.85], [0.45, -0.3]]) { ctx.beginPath(); ctx.arc(dx * ppm, dy * ppm, ppm * 0.08, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function date(x, y, ppm) {
+  const b = Math.sin(now / 200 + x) * ppm * 0.15;
+  ctx.save(); ctx.translate(x, y - ppm * 1.4 + b);
+  ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(0, 0, ppm * 0.55, 0, 7); ctx.fill();
+  ctx.fillStyle = "#7b3f00"; ctx.beginPath(); ctx.ellipse(0, 0, ppm * 0.22, ppm * 0.36, 0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = "#a0522d"; ctx.beginPath(); ctx.ellipse(-ppm * 0.06, -ppm * 0.1, ppm * 0.07, ppm * 0.15, 0.3, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// 🐪 الجمل الكرتوني
+function camel(x, y, s, c, col, name, alpha) {
+  const t = now, st = c.state;
+  let jy = 0;
+  if (st === S_JUMP) { const k = Math.min(1, (t - c.jumpT) / 720); jy = -Math.sin(k * Math.PI) * s * 2.2; }
+  const run = Math.min(1, c.v / 10), ph = c.phase * 2.2;
+  const bob = st === S_RUN ? Math.abs(Math.sin(ph)) * s * 0.18 * run : 0;
+  ctx.save(); ctx.globalAlpha = alpha;
+  // الظل
+  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.ellipse(x, y + 2, s * 1.9 * (1 + jy / (s * 8)), s * 0.3, 0, 0, 7); ctx.fill();
+  ctx.translate(x, y + jy - bob);
+  if (st === S_TRIP) { const k = Math.min(1, (t - (c.until - 1150)) / 600); ctx.translate(0, -s * 1.4); ctx.rotate(k < 1 ? k * Math.PI * 2 : 0); ctx.translate(0, s * 1.4 * (k < 1 ? 1 : 0.3)); }
+  if (c.wob > t) ctx.rotate(Math.sin(t / 30) * 0.12);
+  const sit = st === S_SIT ? 1 : 0;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const body = "#d9a066", dark = "#b77c42";
+  // الأرجل (أربع)
+  const legY = -s * 1.9 * (sit ? 0.45 : 1);
+  const leg = (lx, a, back) => {
+    ctx.strokeStyle = back ? dark : body; ctx.lineWidth = s * 0.32;
+    if (sit) { ctx.beginPath(); ctx.moveTo(lx, legY); ctx.lineTo(lx + s * 0.5, -s * 0.2); ctx.lineTo(lx - s * 0.2, -s * 0.1); ctx.stroke(); return; }
+    if (st === S_JUMP) a = back ? 0.9 : -0.9;
+    const kx = lx + Math.sin(a) * s * 0.55, ky = legY + s * 0.95, fx2 = lx + Math.sin(a * 1.4) * s * 0.75, fy = -Math.max(0, Math.cos(a)) * s * 0.18 * run;
+    ctx.beginPath(); ctx.moveTo(lx, legY); ctx.lineTo(kx, ky); ctx.lineTo(fx2, fy); ctx.stroke();
+    ctx.fillStyle = "#6d4c2a"; ctx.beginPath(); ctx.ellipse(fx2 + s * 0.08, fy, s * 0.2, s * 0.1, 0, 0, 7); ctx.fill();
+  };
+  const A = Math.sin(ph) * 0.7 * run + (st === S_RUN && run < 0.05 ? 0 : 0);
+  leg(-s * 0.9, -A, true); leg(s * 0.6, A, true);
+  // الذيل
+  ctx.strokeStyle = dark; ctx.lineWidth = s * 0.12; ctx.beginPath(); ctx.moveTo(-s * 1.45, legY - s * 0.5);
+  ctx.quadraticCurveTo(-s * 1.9, legY + Math.sin(t / 120) * s * 0.3, -s * 1.75, legY + s * 0.5); ctx.stroke();
+  // الجسم + السنام
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, legY - s * 0.45, s * 1.55, s * 0.72, 0, 0, 7); ctx.fill();
+  const hb = Math.sin(ph * 2) * s * 0.06 * run;
+  ctx.beginPath(); ctx.ellipse(-s * 0.15, legY - s * 1.05 + hb, s * 0.85, s * 0.62, -0.1, Math.PI, 0); ctx.fill();
+  leg(-s * 0.7, A, false); leg(s * 0.85, -A, false);
+  // السرج (لون اللاعب)
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(-s * 0.1, legY - s * 1.05 + hb, s * 0.75, s * 0.22, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffd54f"; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(-s * 0.1 + i * s * 0.3, legY - s * 0.86 + hb, s * 0.06, 0, 7); ctx.fill(); }
+  // الرقبة والرأس
+  const nod = st === S_RUN ? Math.sin(ph) * 0.12 * run : st === S_SIT ? -0.35 : 0;
+  ctx.save(); ctx.translate(s * 1.3, legY - s * 0.65); ctx.rotate(nod);
+  ctx.strokeStyle = body; ctx.lineWidth = s * 0.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.75, -s * 0.2, s * 0.65, -s * 1.35); ctx.stroke();
+  ctx.translate(s * 0.75, -s * 1.5);
+  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(s * 0.25, 0, s * 0.62, s * 0.36, 0.15, 0, 7); ctx.fill();
+  // الأذن
+  ctx.beginPath(); ctx.ellipse(-s * 0.2, -s * 0.3, s * 0.1, s * 0.2, -0.5, 0, 7); ctx.fill();
+  // الفم والشفاه
+  ctx.fillStyle = "#c98b52"; ctx.beginPath(); ctx.ellipse(s * 0.75, s * 0.1, s * 0.2, s * 0.18, 0, 0, 7); ctx.fill();
+  if (c.boost > t || (st === S_RUN && run > 0.85)) { ctx.fillStyle = "#e57373"; ctx.beginPath(); ctx.ellipse(s * 0.85, s * 0.28, s * 0.12, s * 0.2, 0.4, 0, 7); ctx.fill(); }   // اللسان
+  // العيون الكبيرة المضحكة
+  const look = Math.sin(t / 400) * s * 0.04;
+  for (const [ex, er] of [[s * 0.18, 0.2], [s * 0.42, 0.17]]) {
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, -s * 0.12, s * er, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#3e2723"; ctx.lineWidth = s * 0.03; ctx.stroke();
+    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(ex + s * 0.05 + look + (st === S_TRIP ? Math.sin(t / 40) * s * 0.06 : 0), -s * 0.1 + (st === S_TRIP ? Math.cos(t / 40) * s * 0.06 : 0), s * er * 0.45, 0, 7); ctx.fill();
+  }
+  if (st === S_SIT) {                    // حواجب غاضبة + بخار
+    ctx.strokeStyle = "#3e2723"; ctx.lineWidth = s * 0.07;
+    ctx.beginPath(); ctx.moveTo(s * 0.02, -s * 0.36); ctx.lineTo(s * 0.32, -s * 0.28); ctx.moveTo(s * 0.58, -s * 0.33); ctx.lineTo(s * 0.32, -s * 0.28); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    for (let i = 0; i < 3; i++) { const k = ((t / 500) + i / 3) % 1; ctx.beginPath(); ctx.arc(-s * 0.3 - k * s * 0.4, -s * 0.5 - k * s * 0.9, s * (0.1 + k * 0.15), 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+  // الراكب بعمامة (لون اللاعب)
+  ctx.save(); ctx.translate(-s * 0.1, legY - s * 1.25 + hb);
+  const flail = Math.sin(t / (st === S_RUN ? 60 : 200)) * 0.8 * Math.max(0.2, run);
+  ctx.strokeStyle = "#5d4037"; ctx.lineWidth = s * 0.14;
+  ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.lineTo(s * 0.45, -s * 0.9 + flail * s * 0.3); ctx.moveTo(0, -s * 0.5); ctx.lineTo(-s * 0.4, -s * 1.0 - flail * s * 0.3); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, -s * 0.35, s * 0.28, s * 0.42, 0, 0, 7); ctx.fill();          // الدرّاعة
+  ctx.fillStyle = "#8d5524"; ctx.beginPath(); ctx.arc(0, -s * 0.95, s * 0.22, 0, 7); ctx.fill();                       // الرأس
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, -s * 1.1, s * 0.28, s * 0.15, 0, 0, 7); ctx.fill();            // العمامة
+  ctx.strokeStyle = col; ctx.lineWidth = s * 0.08; ctx.beginPath(); ctx.moveTo(-s * 0.22, -s * 1.05); ctx.quadraticCurveTo(-s * 0.6, -s * 1.0 + Math.sin(t / 90) * s * 0.15, -s * 0.8, -s * 0.8); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.1, -s * 0.95, s * 0.05, 0, 7); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+  // الاسم + تأثيرات
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.font = `800 ${Math.max(11, Math.round(s * 0.42))}px system-ui`; ctx.textAlign = "center";
+  const ny = y + jy - s * 5.1;
+  const tw = ctx.measureText(name).width + 14;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; roundRect(x - tw / 2, ny - s * 0.42, tw, s * 0.6, s * 0.3); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.fillText(name, x, ny);
+  if (c.boost > t) { ctx.font = `${Math.round(s * 0.6)}px system-ui`; for (let i = 0; i < 3; i++) ctx.fillText("✨", x - s * 1.8 - i * s * 0.6, y - s * (1 + i * 0.5) + Math.sin(t / 80 + i) * s * 0.2); }
+  if (c.v > 9 && st === S_RUN) { ctx.fillStyle = "rgba(255,230,180,.7)"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x - s * 2 - i * s * 0.5 - (t / 20 % 20), y - s * 0.1, s * (0.25 - i * 0.04), 0, 7); ctx.fill(); } }
+  if (c.slow > t || c.spatAt > t) { ctx.font = `${Math.round(s * 0.7)}px system-ui`; ctx.fillText("🤢", x + s * 2.4, y - s * 3.3); }
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+// ================== الحلقة ==================
+let lastT = performance.now(), wasAhead = null;
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  now = t;
+  const ms = phase === "run" || phase === "finish" ? t - t0 : 0;
+  if (phase === "run") {
+    stepMe(dt);
+    if (t - lastRec >= 100) { lastRec = t; ghostRec.push(Math.round(Math.min(me.d, L) * 10) * 4 + me.state); }
+    if (me.d >= L) finish(ms);
+  } else if (phase === "finish") { me.v *= 0.95; me.d += me.v * dt; me.phase += me.v * dt; }
+  if (phase === "run" || phase === "finish") stepOther(dt, ms);
+  if (other && phase === "run") {
+    const ahead = me.d > other.d + 1.5 ? true : me.d < other.d - 1.5 ? false : wasAhead;
+    if (wasAhead !== null && ahead !== wasAhead && ahead !== null) say(ahead ? "pass" : "passed");
+    wasAhead = ahead;
+  }
+  draw();
+  if (phase === "run" || phase === "finish") {
+    const shown = phase === "finish" ? finishMs : ms;
+    $("#clk").textContent = fmt(shown);
+    $("#pM").style.left = `${6 + 82 * Math.min(1, me.d / L)}%`;
+    if (other) $("#pO").style.left = `${6 + 82 * Math.min(1, other.d / L)}%`;
+  }
+  requestAnimationFrame(frame);
+}
+const fmt = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
+const fmt2 = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`; };
+
+// ================== النوافذ ==================
+function dlg(html, bind) {
+  const ov = document.createElement("div"); ov.className = "ov"; ov.innerHTML = `<div class="box">${html}</div>`;
+  $("#ovs").innerHTML = ""; $("#ovs").appendChild(ov); bind?.(ov); return ov;
+}
+const closeDlg = () => ($("#ovs").innerHTML = "");
+const HELP = `<div class="help">🦶 <b>يسار ثم يمين</b> بالتناوب ليجري الجمل.<br>😤 لا تضغط بسرعة مجنونة: الجمل يغضب ويجلس!<br>🤦 نفس الرجل مرتين = تعثّر.<br>⤴️ <b>اقفز</b> فوق الشجيرات 🌳 وإلا يتدحرج الجمل.<br>🌴 كُل التمر: سرعة إضافية.${!PRACTICE && G?.mode === "live" ? "<br>💦 <b>تفّ</b> على جمل الآخر لتبطئه (3 مرات)." : ""}</div>`;
+
+function tomorrow() {
+  dlg(`<h2>🌙 كفاية اليوم!</h2><div class="big">🐪💤</div><p>تسابقتما ${G?.limit ?? 5} مرات اليوم. الجِمال تعبت… أكملا غداً ❤️</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+}
+function errBox(msg) {
+  dlg(`<h2>😕</h2><p>${msg}</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+}
+
+// ================== بداية السباق ==================
+function setup(seed) {
+  C = course(seed); window.__bushes = C.bushes;
+  Object.assign(me, newCamel());
+  ghostRec = []; lastRec = 0; finishMs = 0; spits = 3; spitCd = 0; spitSent = 0; spitSeen = 0; wasAhead = null;
+  $("#nSpit").textContent = spits; $("#bSpit").disabled = false;
+  $("#bSpit").hidden = !(G && G.mode === "live");
+  $("#pO").hidden = !other;
+  updNext();
+}
+function countdown(ms, then) {
+  phase = "count"; closeDlg();
+  $("#hud").hidden = false; $("#pad").hidden = false;
+  const end = performance.now() + ms;
+  let shown = null;
+  const tick = () => {
+    const left = end - performance.now();
+    const n = Math.ceil(left / 1000);
+    if (left <= 0) { $("#cd").innerHTML = `<span>🏁</span>`; SND.beep(true); setTimeout(() => ($("#cd").innerHTML = ""), 800); then(); return; }
+    if (n !== shown && n <= 3) { shown = n; $("#cd").innerHTML = `<span>${n}</span>`; SND.beep(false); }
+    setTimeout(tick, 30);
+  };
+  tick();
+}
+function go() {
+  phase = "run"; t0 = performance.now(); me.idle = t0; say("start", true);
+  if (G?.mode === "live") startPos();
+}
+
+// ================== المباشر: تبادل المواقع ==================
+let posBusy = false;
+function pushPos(force) {
+  if (!G || G.mode !== "live" || (posBusy && !force)) return;
+  posBusy = true;
+  const p = { d: Math.round(me.d * 10), v: Math.round(me.v * 10), s: me.state, sp: spitSent, f: phase === "finish" ? Math.round(finishMs) : null };
+  rpc("race_pos", { gid: G.id, pos: p }).then((r) => {
+    if (r.pos) {
+      liveOther = { d: r.pos.d / 10, v: r.pos.v / 10, s: r.pos.s, at: performance.now() - Math.min(r.age ?? 0, 1000), f: r.pos.f };
+      if (r.pos.sp > spitSeen) {            // بُصق عليّ!
+        spitSeen = r.pos.sp;
+        if (phase === "run") { me.slow = now + 1600; me.spatAt = now + 1600; me.v = Math.min(me.v, SLOWV); $("#splat").classList.add("on"); setTimeout(() => $("#splat").classList.remove("on"), 1500); SND.spit(); vib(60); say("spat", true); }
+      }
+    }
+    if (phase === "finish" && r.status === "done" && !shownResult) rpc("race_get", { gid: G.id }).then((v) => { G = v; showResult(); }).catch(() => {});
+  }).catch(() => {}).finally(() => (posBusy = false));
+}
+function startPos() { clearInterval(posT); posT = setInterval(() => pushPos(false), 220); }
+
+// ================== النهاية ==================
+let submitted = false;
+async function finish(ms) {
+  phase = "finish"; finishMs = ms; me.d = Math.max(me.d, L);
+  ghostRec.push(L * 10 * 4);
+  SND.blaa(); vib(200);
+  $("#pad").hidden = true;
+  if (PRACTICE) return practiceDone();
+  if (submitted) return; submitted = true;
+  let tries = 0;
+  while (true) {
+    try { G = { ...G, ...(await rpc("race_submit", { gid: G.id, time_ms: Math.round(ms), ghost: ghostRec })) }; break; }
+    catch (e) {
+      if (/ALREADY|NOT_RUNNING/.test(e.message)) { try { G = await rpc("race_get", { gid: G.id }); } catch {} break; }
+      if (/BAD_TIME/.test(e.message)) { errBox("الوقت غير صالح ⏱️"); return; }
+      if (++tries > 5) { errBox("📡 لا يوجد اتصال. حاول مرة أخرى."); return; }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  if (G.status === "done") return showResult();
+  if (G.mode === "ghost") {
+    dlg(`<h2>🏁 وصلت!</h2><div class="big">⏱️</div><p style="font-size:30px;direction:ltr;color:#4a250b"><b>${fmt2(ms)}</b></p>
+      <p>أُرسل تحدّيك إلى <b dir="ltr">@${names.other}</b>. عندما [تسابق|يسابق] شبحك تظهر النتيجة 👻</p>
+      <button class="btn" id="bk">← H❤️‍🔥T</button>`.replace("[تسابق|يسابق]", G.other?.gender === "m" ? "يسابق" : "تسابق"), (ov) => (ov.querySelector("#bk").onclick = goBack));
+    return;
+  }
+  // مباشر: ننتظر الآخر
+  dlg(`<h2>🏁 وصلت!</h2><p style="font-size:28px;direction:ltr;color:#4a250b"><b>${fmt2(ms)}</b></p><p>⏳ ننتظر <b dir="ltr">@${names.other}</b>…</p>`);
+  startPos();
+  const wait = setInterval(async () => {
+    try { const v = await rpc("race_get", { gid: G.id }); if (v.status === "done") { clearInterval(wait); G = v; showResult(); } } catch {}
+  }, 2000);
+}
+let shownResult = false;
+function showResult() {
+  if (shownResult) return; shownResult = true;
+  clearInterval(posT);
+  const win = G.winner_me, tie = win === null || win === undefined;
+  if (win) SND.win(); else SND.lose();
+  const mine = G.my_time ?? finishMs, theirs = G.other_time;
+  const left = (G.limit ?? 5) - (G.today ?? 0);
+  dlg(`<h2>${tie ? "🤝 تعادل!" : win ? "🏆 فزت!" : "😅 خسرت!"}</h2>
+    <div class="big">${tie ? "🐪🤝🐫" : win ? "🐪🥇" : "🐪💨"}</div>
+    ${win ? `<p style="font-size:24px;color:#2e7d32"><b>+10</b> نقاط 🎉</p>` : tie ? "" : `<p>${pick(["الجمل يطلب الثأر 😤", "الجمل يقول: الشمس كانت في عيوني 😎", "المرة القادمة لك! 💪", "كُل تمراً أكثر 🌴"])}</p>`}
+    <div class="res"><div class="${win ? "win" : ""}"><span>أنا</span><b>${theirs == null && mine == null ? "—" : fmt2(mine)}</b></div>
+      <div class="${!tie && !win ? "win" : ""}"><span dir="ltr">@${names.other}</span><b>${theirs == null ? "DNF" : fmt2(theirs)}</b></div></div>
+    <p style="font-size:13px">اليوم: ${G.today ?? 0}/${G.limit ?? 5}</p>
+    ${left > 0 ? `<div class="row"><button class="btn blue" id="nl">🔴 مباشر</button><button class="btn" id="ng">👻 شبح</button></div>` : `<p>🌙 انتهت سباقات اليوم</p>`}
+    <button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => {
+      ov.querySelector("#bk").onclick = goBack;
+      ov.querySelector("#nl")?.addEventListener("click", () => (location.href = "race.html?new=live"));
+      ov.querySelector("#ng")?.addEventListener("click", () => (location.href = "race.html?new=ghost"));
+    });
+}
+
+// ================== التدريب (بلا نقاط) ==================
+function practiceDone() {
+  let best = null; try { best = JSON.parse(localStorage.getItem("cr_best") || "null"); } catch {}
+  const better = !best || finishMs < best.t;
+  if (better) try { localStorage.setItem("cr_best", JSON.stringify({ t: Math.round(finishMs), g: ghostRec, seed: 7 })); } catch {}
+  better ? SND.win() : SND.lose();
+  dlg(`<h2>${better ? "🎉 رقم قياسي!" : "🏁 وصلت!"}</h2><p style="font-size:30px;direction:ltr;color:#4a250b"><b>${fmt2(finishMs)}</b></p>
+    ${best && !better ? `<p>أفضل وقت لك: <b dir="ltr">${fmt2(best.t)}</b></p>` : ""}
+    <p style="font-size:13px">تدريب بلا نقاط · ستسابق شبح أفضل وقت لك 👻</p>
+    <button class="btn" id="again">🔁 مرة أخرى</button><button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => {
+      ov.querySelector("#bk").onclick = goBack;
+      ov.querySelector("#again").onclick = () => location.reload();
+    });
+}
+function startPractice() {
+  let best = null; try { best = JSON.parse(localStorage.getItem("cr_best") || "null"); } catch {}
+  names = { me: "أنا", other: "أفضل وقت" }; otherLabel = "👻 أفضل وقت";
+  other = best ? { ...newCamel(), ghost: best.g } : null;
+  setup(7);
+  dlg(`<h2>🐪 تدريب</h2><p>بلا نقاط${best ? ` · ستسابق شبح أفضل وقت لك <b dir="ltr">${fmt2(best.t)}</b>` : ""}</p>${HELP}
+    <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
+      ov.querySelector("#go").onclick = () => { ac(); countdown(3000, go); };
+      ov.querySelector("#bk").onclick = goBack;
+    });
+}
+
+// ================== الدخول ==================
+function applyNames() {
+  names = { me: "@" + (G.me?.name || "أنا"), other: G.other?.name || "?" };
+  colors = { me: G.me?.gender === "f" ? "#e91e63" : "#1e88e5", other: G.other?.gender === "f" ? "#e91e63" : "#1e88e5" };
+  if (colors.me === colors.other) colors.other = "#8e24aa";
+  otherLabel = "@" + names.other;
+  $("#pM").textContent = "🐪"; $("#pO").textContent = "🐫";
+}
+async function enter(v) {
+  G = v; applyNames();
+  if (G.status === "done" || G.status === "cancel") {
+    if (G.status === "done") return showResult();
+    return errBox("انتهى هذا السباق.");
+  }
+  const otherName = `<b dir="ltr">@${names.other}</b>`;
+  if (G.my_time != null) {                        // سابقت بالفعل
+    if (G.mode === "ghost") return dlg(`<h2>👻 تحدّيك أُرسل</h2><p>وقتك <b dir="ltr">${fmt2(G.my_time)}</b> · ننتظر أن [يسابق|تسابق] ${otherName} شبحك</p><button class="btn" id="bk">← H❤️‍🔥T</button>`.replace("[يسابق|تسابق]", G.other?.gender === "f" ? "تسابق" : "يسابق"), (ov) => (ov.querySelector("#bk").onclick = goBack));
+    return dlg(`<h2>⏳</h2><p>ننتظر ${otherName}…</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+  }
+  if (G.mode === "ghost") {
+    other = G.other_ghost ? { ...newCamel(), ghost: G.other_ghost } : null;
+    otherLabel = "👻 @" + names.other;
+    setup(G.seed);
+    return dlg(`<h2>${other ? "👻 تحدّي الشبح" : "🐪 سباق ضد الشبح"}</h2>
+      <p>${other ? `اهزم وقت ${otherName}: <b dir="ltr" style="font-size:22px">${fmt2(G.other_time)}</b>` : `سابق الآن، ثم [يسابق|تسابق] ${otherName} شبحك ويحاول هزيمة وقتك 👻`.replace("[يسابق|تسابق]", G.other?.gender === "f" ? "تسابق" : "يسابق")}</p>
+      ${HELP}<p style="font-size:13px">الفائز +10 · اليوم ${G.today}/${G.limit}</p>
+      <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
+        ov.querySelector("#go").onclick = () => { ac(); countdown(3000, go); };
+        ov.querySelector("#bk").onclick = goBack;
+      });
+  }
+  // مباشر
+  other = { ...newCamel() };
+  setup(G.seed);
+  if (G.status === "lobby" && !G.host_me) { try { G = await rpc("race_join", { gid: G.id }); applyNames(); } catch {} }
+  if (G.status === "lobby") return lobby();
+  if (G.status === "run" && G.start_in != null) {
+    if (G.start_in < -2000) {                    // السباق بدأ منذ مدة: ندخل متأخرين
+      t0 = performance.now() + G.start_in; phase = "run"; $("#hud").hidden = false; $("#pad").hidden = false; startPos(); return;
+    }
+    return countdown(Math.max(0, G.start_in), go);
+  }
+}
+let lobbyT = null;
+function lobby() {
+  phase = "lobby";
+  const otherName = `<b dir="ltr">@${names.other}</b>`;
+  const t1 = Date.now();
+  dlg(`<h2>🔴 سباق مباشر</h2><div class="big" style="animation:pop 1.6s infinite">🐪</div>
+    <p>أرسلنا الدعوة إلى ${otherName}. عندما [يدخل|تدخل] يبدأ السباق بعد 5 ثوانٍ ⏳</p>${HELP}
+    <button class="btn" id="tg">👻 لا أريد الانتظار: سابق الآن ضد الشبح</button>
+    <button class="btn alt" id="cc">إلغاء</button>`.replace("[يدخل|تدخل]", G.other?.gender === "f" ? "تدخل" : "يدخل"), (ov) => {
+      ov.querySelector("#tg").onclick = async () => { clearInterval(lobbyT); try { await enter(await rpc("race_toghost", { gid: G.id })); } catch { errBox("📡 خطأ في الاتصال"); } };
+      ov.querySelector("#cc").onclick = async () => { clearInterval(lobbyT); try { await rpc("race_cancel", { gid: G.id }); } catch {} goBack(); };
+    });
+  clearInterval(lobbyT);
+  lobbyT = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const v = await rpc("race_get", { gid: G.id });
+      if (v.status !== "lobby") { clearInterval(lobbyT); G = v; applyNames(); if (v.status === "run" && v.start_in != null) countdown(Math.max(0, v.start_in), go); else enter(v); }
+    } catch {}
+  }, 1000);
+}
+
+async function boot() {
+  resize(); bindPad(); requestAnimationFrame(frame);
+  $("#bBack").onclick = () => { if (phase === "run" && !confirm("الخروج من السباق؟")) return; goBack(); };
+  $("#bSnd").textContent = sound ? "🔊" : "🔇";
+  $("#bSnd").onclick = () => { sound = !sound; try { localStorage.setItem("cr_snd", sound ? "1" : "0"); } catch {} $("#bSnd").textContent = sound ? "🔊" : "🔇"; };
+  if (PRACTICE) return startPractice();
+  const { data } = await sb.auth.getSession();
+  if (!data?.session) { location.href = "./"; return; }
+  try {
+    let v;
+    if (Q.get("gid")) v = await rpc("race_get", { gid: +Q.get("gid") });
+    else v = await rpc("race_new", { mode: Q.get("new") === "live" ? "live" : "ghost" });
+    await enter(v);
+  } catch (e) {
+    if (/DAILY_LIMIT/.test(e.message)) { G = { limit: 5 }; return tomorrow(); }
+    errBox(/NOT_PAIRED/.test(e.message) ? "لا يوجد شريك بعد" : "📡 خطأ في الاتصال");
+  }
+}
+window.RACE = { tap, jump, spit, get me() { return me; }, get other() { return other; }, get phase() { return phase; }, get G() { return G; } };
+boot();
+</script>
+</body>
+</html>

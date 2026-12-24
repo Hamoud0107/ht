@@ -1010,6 +1010,7 @@ async function compress(file) {
 // =========================================================
 let lastG = null;          // game_state()
 let lastBel = null;        // belote_status()
+let lastRace = null;       // race_status()
 let gPending = null;       // games_pending()
 let quizDraft = {};        // {qid: self_choice}
 let momentTimer = null;
@@ -1208,6 +1209,30 @@ function beloteCard(b, partnerName) {
     </div>`;
 }
 
+// ---- 🐪 سباق الجِمال
+function raceCard(r, partnerName) {
+  const partner = `<bdi dir="ltr">@${partnerName}</bdi>`;
+  const o = r?.open, ft = (ms) => { const x = (ms || 0) / 1000; return `${Math.floor(x / 60)}:${(x % 60).toFixed(2).padStart(5, "0")}`; };
+  const full = r && r.today >= (r.limit ?? 5);
+  let main = "";
+  if (o) {
+    if (o.status === "lobby" && !o.host_me) main = `<button data-race="gid=${o.id}">${T("gRaceJoin", { p: partner })}</button>`;
+    else if (o.status === "lobby") main = `<p class="muted">${T("gRaceLobby", { p: partner })}</p><button data-race="gid=${o.id}">${T("gRaceResume")}</button>`;
+    else if (o.mode === "ghost" && o.my_time == null && o.other_time != null) main = `<button data-race="gid=${o.id}">${T("gRaceBeat", { p: partner, t: `<b dir="ltr">${ft(o.other_time)}</b>` })}</button>`;
+    else if (o.mode === "ghost" && o.my_time != null) main = `<p class="muted">${T("gRaceWaitGhost", { p: partner, t: `<b dir="ltr">${ft(o.my_time)}</b>` })}</p>`;
+    else main = `<button data-race="gid=${o.id}">${T("gRaceResume")}</button>`;
+  } else if (full) main = `<p class="muted">${T("gRaceDone")}</p>`;
+  else main = `<button data-race="new=live">${T("gRaceLive", { p: partner })}</button>
+      <button class="ghost" data-race="new=ghost" style="margin-top:8px">${T("gRaceGhost", { p: partner })}</button>`;
+  return `
+    <div class="card fade-in game" id="gRace">
+      <div class="g-head"><span class="g-ic">🐪</span><div><b>${T("gRace")}</b><small>${T("gRaceSub")}</small></div>${ptsChip(10)}</div>
+      ${main}
+      <button class="ghost" data-race="practice=1" style="margin-top:8px">${T("gRacePractice")}</button>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">${T("gRaceRules")}${r?.today ? ` · ${r.today}/${r.limit ?? 5}` : ""}${r?.wins && (r.wins[0] || r.wins[1]) ? ` · ${T("gRaceWins", { a: r.wins[0], b: r.wins[1], p: partner })}` : ""}</p>
+    </div>`;
+}
+
 // ---- 🏆 تحدي الأسبوع
 function challengeCard(c, partner) {
   return `
@@ -1322,9 +1347,11 @@ async function viewGames(cached = false) {
   let g = lastG;
   if (!cached || !g) {
     const bel = rpc("belote_status").catch(() => null);
+    const race = rpc("race_status").catch(() => null);
     try { g = await rpc("game_state"); } catch (e) { view.innerHTML = `<p class="center">${esc(errMsg(e))}</p>`; return; }
     lastG = g;
     lastBel = await bel;
+    lastRace = await race;
     loadPending();
   }
   if (tab !== "games") return;
@@ -1337,6 +1364,7 @@ async function viewGames(cached = false) {
       <p class="muted" style="margin:10px 0 0">${T("gNoPenalty")}</p>
     </div>
     ${momentCard(g.moment, partner)}
+    ${raceCard(lastRace, partner)}
     ${beloteCard(lastBel, partner)}
     ${quizCard(g.quiz, partner)}
     ${riddleCard(g.riddles, partner)}
@@ -1348,6 +1376,7 @@ async function viewGames(cached = false) {
   bindSentence();
   bindShot("moment", "moment");
   app.querySelectorAll("[data-gochat]").forEach((b) => (b.onclick = () => { tab = "chat"; renderMain(); }));
+  app.querySelectorAll("[data-race]").forEach((b) => (b.onclick = () => { try { sessionStorage.setItem("ht_from", "games"); } catch {} location.href = "race.html?" + b.dataset.race; }));
   app.querySelectorAll("[data-bel]").forEach((b) => (b.onclick = () => { try { sessionStorage.setItem("ht_from", "games"); } catch {} location.href = "belote.html?mode=" + b.dataset.bel; }));
   bindShot("challenge", "challenge");
   startMomentTimer();
