@@ -1,765 +1,988 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f0b35a">
-<title>🐪 سباق الجِمال · H❤️‍🔥T</title>
+<meta name="theme-color" content="#f3b864">
+<title>🐪 كارت الجِمال · H❤️‍🔥T</title>
 <link rel="icon" href="icon-32.png">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#f0b35a;color:#fff;font:700 15px/1.35 -apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;touch-action:manipulation}
-button{font:inherit;color:inherit;cursor:pointer;border:0}
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
-.hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
-.hud > *{pointer-events:auto}
-.ib{width:42px;height:42px;border-radius:14px;background:rgba(60,30,10,.55);display:grid;place-items:center;font-size:20px;backdrop-filter:blur(6px)}
-.track{flex:1;height:30px;border-radius:15px;background:rgba(60,30,10,.45);position:relative;overflow:visible}
-.track i{position:absolute;top:50%;transform:translate(-50%,-50%) scaleX(-1);font-style:normal;font-size:22px;transition:left .15s linear}
-.track b{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:16px}
-.clock{min-width:76px;text-align:center;padding:6px 10px;border-radius:14px;background:rgba(60,30,10,.55);font-variant-numeric:tabular-nums;direction:ltr}
-.say{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:6;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.95);color:#5a2d0c;
-  font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.2);opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap;pointer-events:none}
-.say.on{opacity:1;transform:translateX(-50%) scale(1.05)}
-.pad{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:flex-end;gap:10px;z-index:5}
-.foot{flex:1;height:min(24vh,130px);border-radius:26px;font-size:40px;background:linear-gradient(#fff6e5,#f3d9a8);color:#6b3410;box-shadow:0 8px 0 #b97a3a,0 12px 20px rgba(0,0,0,.25);
-  display:grid;place-items:center;line-height:1}
-.foot small{display:block;font-size:14px;margin-top:4px}
-.foot:active,.foot.hit{transform:translateY(6px);box-shadow:0 2px 0 #b97a3a,0 4px 10px rgba(0,0,0,.25)}
-.foot.next{outline:4px solid rgba(255,255,255,.9);outline-offset:-4px}
-.mid{display:flex;flex-direction:column;gap:10px;width:min(26vw,120px)}
-.act{height:min(11vh,60px);border-radius:20px;font-size:22px;background:linear-gradient(#4fc3f7,#1e88e5);box-shadow:0 6px 0 #0d5aa7,0 10px 16px rgba(0,0,0,.25)}
-.act.spit{background:linear-gradient(#9ccc65,#558b2f);box-shadow:0 6px 0 #33691e,0 10px 16px rgba(0,0,0,.25)}
-.act:active{transform:translateY(4px);box-shadow:0 2px 0 #0d5aa7}
-.act[disabled]{opacity:.45}
-.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(60,25,5,.45);backdrop-filter:blur(3px);padding:16px}
-.box{width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#fff8ec;color:#4a250b;border-radius:28px;padding:22px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);direction:rtl}
+html,body{margin:0;height:100%;overflow:hidden;background:#87c9ef;color:#fff;font:800 15px/1.3 -apple-system,"SF Pro Rounded","SF Pro Text","Segoe UI",Roboto,sans-serif;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;direction:ltr}
+.pill{background:rgba(40,20,5,.55);backdrop-filter:blur(6px);border-radius:16px;padding:6px 12px;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.pos{font-size:40px;line-height:1;padding:6px 14px;font-style:italic;letter-spacing:-1px}
+.pos small{font-size:16px;opacity:.85}
+.lap{font-size:16px;text-align:center}
+.lap b{display:block;font-size:22px}
+.clock{font-variant-numeric:tabular-nums;font-size:18px}
+.sp{flex:1}
+#mini{width:min(26vw,120px);height:min(26vw,120px);border-radius:18px;background:rgba(40,20,5,.35)}
+.ib{pointer-events:auto;width:44px;height:44px;border-radius:14px;background:rgba(40,20,5,.55);display:grid;place-items:center;font-size:20px}
+.item{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:96px;height:96px;border-radius:30px;
+  background:radial-gradient(circle at 50% 35%,#fff7e0,#f1c27d);box-shadow:0 7px 0 #b97a3a,0 12px 24px rgba(0,0,0,.3);display:grid;place-items:center;font-size:54px;pointer-events:auto;border:4px solid #fff}
+.item.empty{opacity:.35;font-size:30px}
+.item.roll{animation:wig .12s infinite}
+@keyframes wig{50%{transform:translateX(-50%) rotate(8deg) scale(1.05)}}
+.steer{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);width:96px;height:96px;border-radius:50%;background:rgba(40,20,5,.35);display:grid;place-items:center;font-size:40px;opacity:.9;transition:transform .08s,background .08s}
+.steer.l{left:16px}.steer.r{right:16px}
+.steer.on{transform:scale(.92);background:rgba(255,255,255,.45)}
+.say{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%) scale(.8);font-size:28px;white-space:nowrap;opacity:0;transition:all .25s;text-shadow:0 3px 0 #a0430a,0 6px 16px rgba(0,0,0,.35)}
+.say.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.big{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:min(30vw,170px);text-shadow:0 8px 0 #c2410c,0 16px 30px rgba(0,0,0,.3);font-style:italic}
+.big span{display:inline-block;animation:pop .9s ease-out both}
+@keyframes pop{0%{transform:scale(2.4);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:0}}
+.dust{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at 50% 60%,rgba(222,170,100,.55),rgba(190,130,60,.92))}
+.dust.on{opacity:1}
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(50,22,5,.5);backdrop-filter:blur(4px);padding:14px}
+.box{width:min(460px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#fff8ec;color:#4a250b;border-radius:28px;padding:20px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.box h1{margin:0;font-size:30px}
 .box h2{margin:0 0 6px;font-size:26px}
-.box p{margin:8px 0;color:#7a4a22;font-weight:600}
-.big{font-size:64px;line-height:1;margin:6px 0}
-.btn{display:block;width:100%;margin-top:10px;padding:15px;border-radius:18px;font-size:18px;background:linear-gradient(#ff8a3d,#e85d04);color:#fff;box-shadow:0 5px 0 #a23e00}
+.box p{margin:6px 0;color:#7a4a22;font-weight:650}
+.help{font-size:14px;text-align:right;background:#f6e6cc;border-radius:16px;padding:10px 14px;margin:10px 0;line-height:1.8;font-weight:650}
+.btn{display:block;width:100%;margin-top:10px;padding:15px;border-radius:18px;font-size:19px;background:linear-gradient(#ff8a3d,#e85d04);color:#fff;box-shadow:0 5px 0 #a23e00}
 .btn.alt{background:#f1dfc3;color:#6b3410;box-shadow:0 5px 0 #c9a678}
-.btn.blue{background:linear-gradient(#4fc3f7,#1e88e5);box-shadow:0 5px 0 #0d5aa7}
-.row{display:flex;gap:10px}.row .btn{flex:1}
-.res{display:flex;gap:10px;margin:14px 0}
-.res div{flex:1;background:#f6e6cc;border-radius:18px;padding:10px 6px}
-.res div.win{background:#ffe08a;outline:3px solid #f2a900}
-.res b{display:block;font-size:22px;direction:ltr}
-.res span{font-size:13px;color:#8a5a2b}
-.cd{position:fixed;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none;font-size:min(34vw,220px);color:#fff;text-shadow:0 8px 0 #c2410c,0 14px 30px rgba(0,0,0,.3)}
-.cd span{animation:pop .9s ease-out both}
-@keyframes pop{0%{transform:scale(2.2);opacity:0}30%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
-.splat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s;
-  background:radial-gradient(circle at 30% 40%,rgba(120,200,60,.75) 0 9%,transparent 9.5%),radial-gradient(circle at 62% 55%,rgba(120,200,60,.7) 0 13%,transparent 13.5%),
-  radial-gradient(circle at 48% 25%,rgba(150,220,80,.7) 0 6%,transparent 6.5%),radial-gradient(circle at 75% 30%,rgba(120,200,60,.6) 0 5%,transparent 5.5%)}
-.splat.on{opacity:1}
-.help{font-size:14px;text-align:right;background:#f6e6cc;border-radius:16px;padding:10px 14px;margin:10px 0;line-height:1.7}
+.tog{display:flex;align-items:center;justify-content:space-between;background:#f6e6cc;border-radius:16px;padding:10px 14px;margin-top:10px;font-size:15px}
+.tog input{width:22px;height:22px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:16px}
+td{padding:8px 6px;border-bottom:1px solid #f0dcc0}
+tr.me td{background:#ffe8a3;font-weight:900}
+td.t{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.load{position:fixed;inset:0;display:grid;place-items:center;z-index:30;background:#f3b864;font-size:22px;color:#6b3410}
 </style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="cv"></canvas>
-<div class="splat" id="splat"></div>
+<div class="load" id="load">🐪 ...</div>
+<canvas id="gl"></canvas>
+<div class="dust" id="dust"></div>
 <div class="hud" id="hud" hidden>
-  <button class="ib" id="bBack">✕</button>
-  <div class="track" id="trk"><b>🏁</b><i id="pO">🐫</i><i id="pM">🐪</i></div>
-  <div class="clock" id="clk">0:00.0</div>
-  <button class="ib" id="bSnd">🔊</button>
-</div>
-<div class="say" id="say"></div>
-<div class="pad" id="pad" hidden>
-  <button class="foot" id="fL">🦶<small>يسار</small></button>
-  <div class="mid">
-    <button class="act spit" id="bSpit" hidden>💦 <span id="nSpit">3</span></button>
-    <button class="act" id="bJump">⤴️</button>
+  <div class="top">
+    <div class="pill pos" id="pos">1<small>/4</small></div>
+    <div class="pill lap"><span>لفّة</span><b id="lap">1/3</b></div>
+    <div class="pill clock" id="clk">0:00.0</div>
+    <div class="sp"></div>
+    <canvas id="mini" width="240" height="240"></canvas>
+    <button class="ib" id="bMenu">☰</button>
   </div>
-  <button class="foot" id="fR">🦶<small>يمين</small></button>
+  <div class="say" id="say"></div>
+  <div class="big" id="big"></div>
+  <div class="steer l" id="sL">◀</div>
+  <div class="steer r" id="sR">▶</div>
+  <button class="item empty" id="item">🎁</button>
 </div>
-<div class="cd" id="cd"></div>
 <div id="ovs"></div>
 
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import * as THREE from "three";
 
-// ================== الإعدادات ==================
-const L = 800;                       // طول السباق بالمتر
 const Q = new URLSearchParams(location.search);
-const PRACTICE = Q.has("practice");
-const sb = PRACTICE ? null : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const AUTO = Q.has("auto");                    // للاختبار: الحاسوب يقود جملك
 const $ = (q) => document.querySelector(q);
-const cv = $("#cv"), ctx = cv.getContext("2d");
-let W = 0, H = 0, DPR = 1;
+const LAPS = 3, W = 15;                        // عدد اللفّات وعرض الطريق
 
-// ================== الخادم ==================
-async function rpc(fn, args) {
-  const { data, error } = await sb.rpc(fn, args);
-  if (error) throw new Error(error.message || "ERR");
-  return data;
-}
-function goBack() {
-  try { sessionStorage.setItem("ht_back", "games"); } catch {}
-  location.href = "./";
-}
-
-// ================== الأصوات (مُركّبة، بلا ملفات) ==================
+// ================== الأصوات ==================
 let AC = null, sound = true;
-try { sound = localStorage.getItem("cr_snd") !== "0"; } catch {}
-function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (AC?.state === "suspended") AC.resume(); return AC; }
-function tone(f0, f1, dur, type = "sine", vol = 0.2, delay = 0) {
+try { sound = localStorage.getItem("ck_snd") !== "0"; } catch {}
+const ac = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (AC?.state === "suspended") AC.resume(); return AC; };
+function tone(f0, f1, dur, type = "sine", vol = 0.15, delay = 0) {
   if (!sound || !ac()) return;
   const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
 }
-function noise(dur, vol = 0.25, hp = 800) {
+function noise(dur, vol = 0.2, f = 900, type = "highpass") {
   if (!sound || !ac()) return;
-  const n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0);
+  const n = AC.createBufferSource(), b = AC.createBuffer(1, Math.floor(AC.sampleRate * dur), AC.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const f = AC.createBiquadFilter(); f.type = "highpass"; f.frequency.value = hp;
-  const g = AC.createGain(); g.gain.value = vol; n.buffer = b; n.connect(f).connect(g).connect(AC.destination); n.start();
+  const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f;
+  const g = AC.createGain(); g.gain.value = vol; n.buffer = b; n.connect(fl).connect(g).connect(AC.destination); n.start();
 }
 const SND = {
-  step: () => tone(140, 70, 0.08, "triangle", 0.18),
-  blaa: () => {                                       // «بلااااا» الجمل
+  blaa() {
     if (!sound || !ac()) return;
-    const t = AC.currentTime, o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
-    o.type = "sawtooth"; o.frequency.setValueAtTime(260, t); o.frequency.linearRampToValueAtTime(150, t + 0.7);
-    lfo.frequency.value = 22; lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
-    const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1100;
-    o.connect(f).connect(g).connect(AC.destination); o.start(t); lfo.start(t); o.stop(t + 0.8); lfo.stop(t + 0.8);
+    const t = AC.currentTime, o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain(), f = AC.createBiquadFilter();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(250, t); o.frequency.linearRampToValueAtTime(140, t + 0.75);
+    l.frequency.value = 23; lg.gain.value = 32; l.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+    f.type = "lowpass"; f.frequency.value = 1200; o.connect(f).connect(g).connect(AC.destination); o.start(t); l.start(t); o.stop(t + 0.85); l.stop(t + 0.85);
   },
-  jump: () => tone(300, 900, 0.25, "square", 0.08),
-  date: () => { tone(700, 1200, 0.1, "sine", 0.15); tone(900, 1500, 0.1, "sine", 0.12, 0.08); },
-  trip: () => { tone(400, 60, 0.5, "triangle", 0.2); noise(0.3, 0.15, 300); },
-  oops: () => tone(500, 250, 0.18, "sine", 0.15),
-  spit: () => { noise(0.25, 0.3, 1500); tone(900, 200, 0.15, "square", 0.05); },
-  beep: (hi) => tone(hi ? 1320 : 660, hi ? 1320 : 660, hi ? 0.5 : 0.2, "square", 0.1),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.25, "triangle", 0.15, i * 0.13)),
-  lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, f * 0.98, 0.3, "triangle", 0.13, i * 0.18)),
+  box: () => { for (let i = 0; i < 6; i++) tone(500 + i * 120, 600 + i * 120, 0.06, "square", 0.05, i * 0.06); },
+  got: () => { tone(880, 1320, 0.15, "triangle", 0.15); },
+  boost: () => { noise(0.6, 0.25, 400, "bandpass"); tone(200, 800, 0.5, "sawtooth", 0.06); },
+  throw: () => tone(700, 200, 0.25, "triangle", 0.12),
+  spit: () => { noise(0.3, 0.3, 1600); },
+  hit: () => { tone(300, 80, 0.4, "square", 0.12); noise(0.25, 0.2, 300, "lowpass"); },
+  splat: () => noise(0.35, 0.3, 500, "lowpass"),
+  shield: () => tone(400, 1600, 0.3, "sine", 0.12),
+  beep: (hi) => tone(hi ? 1320 : 660, hi ? 1320 : 660, hi ? 0.5 : 0.18, "square", 0.08),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, "triangle", 0.14, i * 0.12)),
+  lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, f * 0.97, 0.3, "triangle", 0.12, i * 0.17)),
+  lap: () => [784, 988, 1175].forEach((f, i) => tone(f, f, 0.12, "square", 0.07, i * 0.09)),
+  spark: () => tone(1500, 2500, 0.08, "square", 0.03),
 };
+let runSnd = null;            // صوت الجري (خطوات خفيفة)
 
-// ================== المسار (نفس العقبات للاثنين) ==================
-function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function course(seed) {
-  const r = rng(seed), bushes = [], dates = [], deco = [];
-  let x = 70; while ((x += 55 + r() * 75) < L - 30) bushes.push(Math.round(x));
-  x = 35; while ((x += 75 + r() * 85) < L - 20) if (!bushes.some((b) => Math.abs(b - x) < 14)) dates.push(Math.round(x));
-  for (let i = 0; i < 70; i++) deco.push({ x: r() * (L + 200) - 60, k: Math.floor(r() * 5), s: 0.6 + r() * 0.7 });
-  return { bushes, dates, deco };
+// ================== المشهد ==================
+const cv = $("#gl");
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xf6d6a2, 90, 330);
+const cam = new THREE.PerspectiveCamera(68, 1, 0.3, 900);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 78 : 64; cam.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// السماء
+{
+  const g = new THREE.SphereGeometry(600, 24, 12);
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { a: { value: new THREE.Color(0x4aa8e8) }, b: { value: new THREE.Color(0xffe2b0) } },
+    vertexShader: "varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader: "uniform vec3 a; uniform vec3 b; varying float h; void main(){ gl_FragColor = vec4(mix(b, a, smoothstep(-0.02, 0.45, h)), 1.0); }" });
+  scene.add(new THREE.Mesh(g, m));
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(22, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false }));
+  sun.position.set(-260, 170, -380); scene.add(sun);
+}
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0xc98a45, 1.15));
+const sunL = new THREE.DirectionalLight(0xffffff, 1.6); sunL.position.set(-60, 120, -40); scene.add(sunL);
+
+const toon = (c) => new THREE.MeshToonMaterial({ color: c });
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+
+// ================== الحلبة ==================
+const CP = [[0, 0], [90, -10], [150, 40], [150, 120], [100, 160], [40, 130], [10, 170], [-60, 180], [-120, 130], [-110, 60], [-150, 10], [-120, -60], [-50, -50]];
+const curve = new THREE.CatmullRomCurve3(CP.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
+const N = 900;
+const P = curve.getSpacedPoints(N).slice(0, N);
+const LEN = curve.getLength();
+const SEG = LEN / N;
+const hAt = (i) => { const u = i / N; return 1.6 * Math.sin(u * Math.PI * 6) + 1.2 * Math.sin(u * Math.PI * 2 + 1) + ramp(i); };
+// منحدرات القفز (كثبان على الطريق)
+const RAMPS = [Math.round(N * 0.29), Math.round(N * 0.71)];
+function ramp(i) { let h = 0; for (const r of RAMPS) { const d = i - r; if (d > -14 && d <= 0) h += (d + 14) / 14 * 2.6; } return h; }
+const T = [], NL = [];
+for (let i = 0; i < N; i++) {
+  P[i].y = hAt(i);
+  const a = P[(i + N - 1) % N], b = P[(i + 1) % N];
+  const t = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+  T.push(t); NL.push(new THREE.Vector3(-t.z, 0, t.x));         // يسار الطريق
+}
+// الطريق
+{
+  const pos = [], uv = [], idx = [];
+  let v = 0;
+  for (let i = 0; i <= N; i++) {
+    const k = i % N, p = P[k], n = NL[k];
+    pos.push(p.x + n.x * W / 2, p.y + 0.05, p.z + n.z * W / 2, p.x - n.x * W / 2, p.y + 0.05, p.z - n.z * W / 2);
+    uv.push(0, v, 1, v); v += SEG / 8;
+    if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const c = document.createElement("canvas"); c.width = 64; c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = "#c98b4e"; x.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? "120,70,30" : "240,200,150"},${Math.random() * 0.25})`; x.fillRect(Math.random() * 64, Math.random() * 128, 2, 2); }
+  x.fillStyle = "rgba(255,255,255,.75)"; x.fillRect(30, 10, 4, 44);
+  x.fillStyle = "#e53935"; x.fillRect(0, 0, 4, 64); x.fillStyle = "#fff"; x.fillRect(0, 64, 4, 64);
+  x.fillStyle = "#e53935"; x.fillRect(60, 0, 4, 64); x.fillStyle = "#fff"; x.fillRect(60, 64, 4, 64);
+  const tex = new THREE.CanvasTexture(c); tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })));
+}
+// أقرب نقطة على الطريق (بحث محلي)
+function nearest(x, z, hint) {
+  let best = hint, bd = Infinity;
+  for (let k = -25; k <= 25; k++) { const i = (hint + k + N) % N, p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+function nearestFull(x, z) { let best = 0, bd = Infinity; for (let i = 0; i < N; i += 3) { const p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = i; } } return nearest(x, z, best); }
+const latOf = (x, z, i) => (x - P[i].x) * NL[i].x + (z - P[i].z) * NL[i].z;
+// الأرض (كثبان) — تنخفض قرب الطريق
+{
+  const S = 760, R = 110, g = new THREE.PlaneGeometry(S, S, R, R); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, col = [];
+  for (let v = 0; v < p.count; v++) {
+    const x = p.getX(v) + 0, z = p.getZ(v) + 60;
+    let bd = Infinity, bi = 0; for (let i = 0; i < N; i += 6) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const d = Math.sqrt(bd), k = Math.min(1, Math.max(0, (d - W * 0.6) / 40));
+    const dune = 7 * Math.sin(x * 0.03) * Math.cos(z * 0.025) + 4 * Math.sin(x * 0.07 + z * 0.05) + 9;
+    p.setY(v, P[bi].y - 0.35 + k * k * dune + (d > 200 ? (d - 200) * 0.15 : 0));
+    p.setX(v, x); p.setZ(v, z);
+    const c = new THREE.Color().setHSL(0.09, 0.62, 0.62 + 0.08 * Math.sin(x * 0.05 + z * 0.04) * k);
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+}
+// خط الانطلاق + القوس
+{
+  const c = document.createElement("canvas"); c.width = 128; c.height = 32; const x = c.getContext("2d");
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? "#111" : "#fff"; x.fillRect(i * 8, j * 8, 8, 8); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(W, 2.2), new THREE.MeshLambertMaterial({ map: tex }));
+  line.rotation.x = -Math.PI / 2;
+  const lg = new THREE.Group(); lg.add(line); lg.position.copy(P[0]).add(new THREE.Vector3(0, 0.09, 0)); lg.rotation.y = Math.atan2(T[0].x, T[0].z);
+  scene.add(lg);
+  const arch = new THREE.Group(), red = toon(0xd32f2f);
+  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 9, 8), red); post.position.set(s * (W / 2 + 1), 4.5, 0); arch.add(post); }
+  const bc = document.createElement("canvas"); bc.width = 512; bc.height = 96; const bx = bc.getContext("2d");
+  bx.fillStyle = "#ffeb3b"; bx.fillRect(0, 0, 512, 96); bx.fillStyle = "#b71c1c"; bx.font = "900 60px system-ui"; bx.textAlign = "center"; bx.fillText("🏁 H❤️‍🔥T 🐪", 256, 70);
+  const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(W + 3, 2.2, 0.4), [toon(0xffeb3b), toon(0xffeb3b), toon(0xffeb3b), toon(0xffeb3b), new THREE.MeshBasicMaterial({ map: bt }), new THREE.MeshBasicMaterial({ map: bt })]);
+  banner.position.y = 9; arch.add(banner);
+  arch.position.copy(P[0]); arch.rotation.y = Math.atan2(T[0].x, T[0].z); scene.add(arch);
+}
+// الزينة: نخيل، صبّار، خيام، صخور
+const rnd = (() => { let a = 12345; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+function palm() {
+  const g = new THREE.Group(), trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 8, 6), lam(0x8d5a2b));
+  trunk.position.y = 4; trunk.rotation.z = 0.12; g.add(trunk);
+  const leaf = lam(0x3d9b37);
+  for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5, 4), leaf); l.position.set(0.5, 8, 0); l.rotation.set(0, (i / 6) * Math.PI * 2, 1.9); l.translateY(2.2); g.add(l); }
+  for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), lam(0x7b3f00)); d.position.set(0.5 + Math.cos(i) * 0.5, 7.6, Math.sin(i) * 0.5); g.add(d); }
+  return g;
+}
+function cactus() {
+  const g = new THREE.Group(), m = toon(0x4e9a3a);
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.7, 4, 4, 8), m); b.position.y = 2.6; g.add(b);
+  for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.6, 4, 8), m); a.position.set(s * 1.2, 3 + s * 0.4, 0); g.add(a); const h = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.6, 4, 8), m); h.rotation.z = Math.PI / 2; h.position.set(s * 0.8, 2.3 + s * 0.4, 0); g.add(h); }
+  return g;
+}
+function tent() {
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(new THREE.ConeGeometry(4, 4, 4), toon(rnd() < 0.5 ? 0xfff3e0 : 0xe8c39e)); t.position.y = 2; t.rotation.y = Math.PI / 4; g.add(t);
+  const d = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2), toon(0x5d2e0c)); d.position.set(0, 1, 2.75); g.add(d);
+  return g;
+}
+for (let i = 0; i < N; i += 9) {
+  const side = rnd() < 0.5 ? -1 : 1, off = W / 2 + 6 + rnd() * 30, p = P[i], n = NL[i];
+  const r = rnd(); const o = r < 0.4 ? palm() : r < 0.75 ? cactus() : r < 0.88 ? tent() : (() => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + rnd() * 2), lam(0xb98a5a)); m.position.y = 0.8; return m; })();
+  o.position.set(p.x + n.x * off * side, p.y - 0.3, p.z + n.z * off * side); o.rotation.y = rnd() * 6; o.scale.setScalar(0.8 + rnd() * 0.6); scene.add(o);
+}
+// واحة في الوسط
+{
+  const w = new THREE.Mesh(new THREE.CircleGeometry(26, 32), new THREE.MeshLambertMaterial({ color: 0x3fb7e8 }));
+  w.rotation.x = -Math.PI / 2; w.position.set(10, 0.3, 75); scene.add(w);
+  for (let i = 0; i < 10; i++) { const p = palm(); const a = i / 10 * Math.PI * 2; p.position.set(10 + Math.cos(a) * 30, 0, 75 + Math.sin(a) * 30); p.scale.setScalar(1.2); scene.add(p); }
 }
 
-// ================== حالة الجمل ==================
-const S_RUN = 0, S_SIT = 1, S_TRIP = 2, S_JUMP = 3;
-function newCamel() {
-  return { d: 0, v: 0, phase: 0, state: S_RUN, until: 0, jumpT: 0, last: "", taps: [], boost: 0, slow: 0, wob: 0, eaten: new Set(), hit: new Set(), idle: 0, mood: "" };
+// ================== الجمل ==================
+function makeCamel(color) {
+  const G = new THREE.Group(), body = new THREE.Group(); G.add(body);
+  const fur = toon(0xd9a066), dark = toon(0xb77c42), white = toon(0xffffff), black = toon(0x222222), col = toon(color);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), fur); torso.scale.set(1, 0.72, 1.6); torso.position.y = 2.25; body.add(torso);
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 10), fur); hump.scale.set(1, 0.9, 1.15); hump.position.set(0, 3, -0.15); body.add(hump);
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.1, 1.4), col); blanket.position.set(0, 2.9, -0.1); body.add(blanket);
+  const neck = new THREE.Group(); neck.position.set(0, 2.5, 1.35); body.add(neck);
+  const nk = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.6, 4, 8), fur); nk.position.set(0, 0.85, 0.35); nk.rotation.x = 0.45; neck.add(nk);
+  const head = new THREE.Group(); head.position.set(0, 1.85, 0.75); neck.add(head);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), fur); hd.scale.set(0.85, 0.8, 1.35); head.add(hd);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.33, 12, 8), dark); snout.scale.set(1.1, 0.8, 1); snout.position.set(0, -0.12, 0.6); head.add(snout);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), toon(0xe57373)); tongue.scale.set(1, 0.5, 1.6); tongue.position.set(0.1, -0.32, 0.72); tongue.visible = false; head.add(tongue);
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), white); e.position.set(s * 0.3, 0.25, 0.25); head.add(e);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), black); p.position.set(s * 0.33, 0.26, 0.46); head.add(p); eyes.push(p);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 5), dark); ear.position.set(s * 0.3, 0.45, -0.25); ear.rotation.z = -s * 0.5; head.add(ear);
+  }
+  const legs = [];
+  for (const [x, z] of [[-0.55, 0.95], [0.55, 0.95], [-0.55, -0.95], [0.55, -0.95]]) {
+    const hip = new THREE.Group(); hip.position.set(x, 1.95, z); body.add(hip);
+    const up = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.8, 4, 6), fur); up.position.y = -0.5; hip.add(up);
+    const knee = new THREE.Group(); knee.position.y = -1; hip.add(knee);
+    const lo = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.7, 4, 6), fur); lo.position.y = -0.42; knee.add(lo);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), dark); foot.scale.set(1, 0.4, 1.3); foot.position.set(0, -0.86, 0.06); knee.add(foot);
+    legs.push({ hip, knee });
+  }
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.8, 4, 6), dark); tail.position.set(0, 2.3, -1.65); tail.rotation.x = 0.5; body.add(tail);
+  // الراكب
+  const rider = new THREE.Group(); rider.position.set(0, 3.7, -0.1); body.add(rider);
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, 1.1, 10), col); robe.position.y = 0.45; rider.add(robe);
+  const rh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), toon(0x8d5524)); rh.position.y = 1.25; rider.add(rh);
+  const turban = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), col); turban.position.y = 1.32; rider.add(turban);
+  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.9), col); scarf.position.set(0, 1.2, -0.55); rider.add(scarf);
+  const arms = [];
+  for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 0.35, 0.85, 0); rider.add(a); const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.55, 4, 6), col); m.position.y = 0.3; a.add(m); arms.push(a); }
+  // ظل
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(1.7, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.scale.set(0.8, 1.3, 1); G.add(sh);
+  // نجوم الدوخة
+  const stars = new THREE.Group(); stars.position.set(0, 5.2, 1.6); stars.visible = false; body.add(stars);
+  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), toon(0xffeb3b)); s.position.set(Math.cos(i * 1.57) * 0.7, 0, Math.sin(i * 1.57) * 0.7); stars.add(s); }
+  // فقاعة الحماية
+  const bub = new THREE.Mesh(new THREE.SphereGeometry(2.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0x81d4fa, transparent: true, opacity: 0.25, depthWrite: false }));
+  bub.position.y = 2.6; bub.visible = false; G.add(bub);
+  // شرارات الانزلاق
+  const sp = new THREE.Group(); sp.visible = false; G.add(sp);
+  const spm = new THREE.MeshBasicMaterial({ color: 0x40c4ff });
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.22), spm); m.position.set(s * 0.6, 0.2, -1.2 - i * 0.3); sp.add(m); }
+  scene.add(G);
+  return { G, body, legs, neck, head, eyes, tongue, arms, tail, stars, bub, sp, spm, sh };
 }
-const me = newCamel();
-let other = null;                 // الجمل الآخر (مباشر أو شبح)
-let C = course(1);
-let G = null;                     // معلومات السباق من الخادم
-let phase = "intro";              // intro | lobby | count | run | finish
-let t0 = 0, now = 0, finishMs = 0, ghostRec = [], lastRec = 0;
-let spits = 3, spitCd = 0, spitSent = 0, spitSeen = 0, mySpitFx = [];
-let names = { me: "أنا", other: "" }, otherLabel = "", colors = { me: "#1e88e5", other: "#e91e63" };
-let liveOther = { d: 0, v: 0, s: 0, at: 0, f: null }, posT = null;
 
-const LINES = {
-  start: ["يلا يا الجمل! 🐪", "انطلق! 💨"],
-  angry: ["😤 الجمل زعلان! خفّف شوية", "😤 قال: ما نمشي!", "😤 بلاااا! على مهلك", "😤 الجمل جلس… بالراحة!"],
-  trip: ["🤣 طاح الجمل!", "🤣 دحرجة!", "🌵 شوف الشجرة يا رجل!", "🤣 الجمل تعثّر بكرامته"],
-  stumble: ["🤦 نفس الرجل مرتين؟", "🦶 بدّل الرجل!", "😵 الجمل تلخبط"],
-  date: ["😋 تمر! سرعة", "🌴 نيام نيام!", "⚡ طاقة التمر!"],
-  spat: ["🤢 تفّو! بصقة في الوجه", "💦 يا ساتر… بصقة!"],
-  spitOut: ["💦 تفّو عليها!", "💦 خذي هذي!", "💦 بصقة مباشرة!"],
-  pass: ["🔥 تجاوزتـ{o}!", "🔥 باي باي {o}!"],
-  passed: ["😱 {o} سبقك!", "😱 {o} قدّامك!"],
-  idle: ["😴 الجمل نام؟", "🦶 اضغط الرجلين!"],
-  near: ["🏁 قربت! آخر 100 متر", "🏁 هيا هيا!"],
-};
+// ================== الجِمال ==================
+const MAXV = 30, ACC = 16;
+let camels = [], me = null;
+// defs: [{ name, color, kind: "me"|"remote"|"bot"|"ghost", local, skill }]
+function buildCamels(defs) {
+  camels = defs.map((p, k) => {
+    const m = makeCamel(p.color);
+    if (p.kind === "ghost") m.G.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.45; o.material.depthWrite = false; } });
+    const lane = [-4.5, 4.5, -1.5, 1.5][k], row = [10, 10, 4, 4][k];   // صفّ الانطلاق
+    const i0 = (N - Math.round(row / SEG)) % N;
+    const x = P[i0].x + NL[i0].x * lane, z = P[i0].z + NL[i0].z * lane;
+    return { ...p, human: p.kind === "me", k, m, x, z, y: P[i0].y, vy: 0, air: 0, h: Math.atan2(T[i0].x, T[i0].z), v: 0, steer: 0, i: i0, lap: 0, half: false,
+      prog: -row, item: null, roll: 0, boost: 0, spin: 0, spinA: 0, shield: 0, slowDust: 0, driftT: 0, drift: 0, miniT: 0, finish: null,
+      line: (k - 1.5) * 2.2, lineT: 0, useT: 3 + Math.random() * 3, phase: Math.random() * 6, lastHit: 0, wob: 0, buf: [] };
+  });
+  me = camels.find((c) => c.kind === "me");
+  for (const c of camels) { c.i = nearestFull(c.x, c.z); c.prevI = c.i; c.y = P[c.i].y; }
+  for (const c of camels) animCamel(c, 0);
+}
+
+// ================== الصناديق والأسلحة ==================
+const ITEMS = [
+  { id: "date", e: "🌴", w: [3, 4, 5, 6] },
+  { id: "melon", e: "🍉", w: [4, 3, 2, 1] },
+  { id: "spit", e: "💦", w: [1, 3, 4, 4] },
+  { id: "dung", e: "💩", w: [5, 3, 2, 1] },
+  { id: "storm", e: "🌪️", w: [0, 1, 2, 3] },
+  { id: "shield", e: "⛺", w: [3, 2, 2, 1] },
+];
+function rollItem(place) { const tot = ITEMS.reduce((a, it) => a + it.w[place], 0); let r = Math.random() * tot; for (const it of ITEMS) if ((r -= it.w[place]) < 0) return it; return ITEMS[0]; }
+const boxTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); const g = x.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, "#ffd54f"); g.addColorStop(0.5, "#ff7043"); g.addColorStop(1, "#ab47bc"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#fff"; x.lineWidth = 10; x.strokeRect(5, 5, 118, 118); x.fillStyle = "#fff"; x.font = "900 86px system-ui"; x.textAlign = "center"; x.fillText("?", 64, 96); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const boxMat = new THREE.MeshBasicMaterial({ map: boxTex, transparent: true, opacity: 0.92 });
+const boxes = [];
+for (const f of [0.12, 0.38, 0.6, 0.86]) {
+  const i = Math.round(N * f);
+  for (const lat of [-5, -1.7, 1.7, 5]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), boxMat);
+    const x = P[i].x + NL[i].x * lat, z = P[i].z + NL[i].z * lat;
+    m.position.set(x, P[i].y + 1.4, z); scene.add(m);
+    boxes.push({ m, x, z, y: P[i].y + 1.4, off: 0, i, lat });
+  }
+}
+const shots = [], traps = [];
+const emojiTex = {};
+function emojiSprite(e, s = 2) {
+  if (!emojiTex[e]) { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.font = "100px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(e, 64, 72); emojiTex[e] = new THREE.CanvasTexture(c); emojiTex[e].colorSpace = THREE.SRGBColorSpace; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex[e], depthWrite: false })); sp.scale.set(s, s, 1); scene.add(sp); return sp;
+}
+function place(c) { return [...camels].sort((a, b) => b.prog - a.prog).indexOf(c); }
+let sidN = 0;
+const newSid = () => `${MYID}-${++sidN}`;
+function useItem(c) {
+  const it = c.item; if (!it || c.roll > 0 || c.finish || !c.local || phase !== "race") return;
+  c.item = null; if (c.human) updItem();
+  const fwd = new THREE.Vector3(Math.sin(c.h), 0, Math.cos(c.h));
+  if (it.id === "date") { c.boost = 2.6; if (c.human) { SND.boost(); say(pick(["😋 تمر! انطلق!", "⚡ طاقة التمر!", "🌴 نيام نيام!"])); } }
+  else if (it.id === "shield") { c.shield = 9; if (c.human) { SND.shield(); say("⛺ أنت محمي!"); } }
+  else if (it.id === "melon") {
+    const s = emojiSprite("🍉", 2.2); s.position.set(c.x + fwd.x * 3, c.y + 2, c.z + fwd.z * 3);
+    const o = { sid: newSid(), kind: "melon", s, x: s.position.x, z: s.position.z, y: c.y + 2, vx: fwd.x * (c.v + 34), vz: fwd.z * (c.v + 34), owner: c, t: 0, life: 2.6, i: c.i };
+    shots.push(o); netEv("sh", { sid: o.sid, kind: "melon", x: o.x, z: o.z, y: o.y, vx: o.vx, vz: o.vz, o: c.k, t: clock });
+    if (near(c)) SND.throw();
+  } else if (it.id === "spit") {
+    const ord = [...camels].sort((a, b) => b.prog - a.prog), pl = ord.indexOf(c);
+    const tgt = pl > 0 ? ord[pl - 1] : null;
+    const s = emojiSprite("💦", 1.8); s.position.set(c.x + fwd.x * 2, c.y + 3.2, c.z + fwd.z * 2);
+    const o = { sid: newSid(), kind: "spit", s, x: s.position.x, z: s.position.z, y: c.y + 3.2, vx: fwd.x * 40, vz: fwd.z * 40, owner: c, tgt, t: 0, life: 6, i: c.i };
+    shots.push(o); netEv("sh", { sid: o.sid, kind: "spit", x: o.x, z: o.z, y: o.y, vx: o.vx, vz: o.vz, o: c.k, g: tgt ? tgt.k : -1, t: clock });
+    if (near(c)) SND.spit();
+    if (c.human) say(tgt ? `💦 تفّو على ${tgt.name}!` : "💦 تفّو!");
+  } else if (it.id === "dung") {
+    const s = emojiSprite("💩", 2.4); const x = c.x - fwd.x * 3.2, z = c.z - fwd.z * 3.2; s.position.set(x, c.y + 0.9, z);
+    const o = { sid: newSid(), s, x, z, t: 0, owner: c }; traps.push(o); netEv("tr", { sid: o.sid, x, z, y: c.y, o: c.k });
+    if (c.human) say("💩 هدية للّي وراك 🤣");
+  } else if (it.id === "storm") {
+    netEv("ws", { o: c.k, p: c.prog });
+    stormFrom(c.k, c.prog);
+    if (c.human) say("🌪️ عاصفة على اللي قدامك!");
+  }
+}
+// العاصفة تُطبَّق على الجِمال التي أحاكيها أنا فقط (كل جهاز يتحكم بجِماله)
+function stormFrom(k, prog) {
+  {
+    for (const o of camels) if (o.k !== k && o.local && o.prog > prog && !o.finish) {
+      if (o.shield > 0) { o.shield = 0; continue; }
+      o.slowDust = 3.2;
+      if (o.human) { $("#dust").classList.add("on"); setTimeout(() => $("#dust").classList.remove("on"), 3000); say("🌪️ عاصفة رملية! ما نشوف شي"); noise(1.2, 0.2, 600, "bandpass"); }
+    }
+  }
+}
+function hitCamel(c, kind, by) {
+  if (c.spin > 0 || c.finish) return false;
+  if (c.shield > 0) { c.shield = 0; if (near(c)) SND.shield(); if (c.human) say("⛺ المظلة حمتك!"); return true; }
+  c.spin = kind === "dung" ? 1.0 : 1.3; c.boost = 0; c.drift = 0; c.driftT = 0;
+  if (near(c)) { SND.hit(); setTimeout(SND.blaa, 150); }
+  if (c.human) { say(pick({ melon: ["🍉 بطيخة في الراس!", "🍉 طاخ! 🤕"], spit: ["🤢 بصقة! يا ساتر", "💦 تفّووو!"], dung: ["💩 تزحلقت! 🤣", "💩 يا ويلي…"] }[kind]), true); vib(150); }
+  else if (by?.human) say(pick({ melon: [`🎯 أصبت ${c.name}!`, `🍉 طاخ في ${c.name}! 😂`], spit: [`💦 ${c.name} تلقّى بصقة! 🤣`], dung: [`💩 ${c.name} تزحلق! 🤣`] }[kind]), true);
+  return true;
+}
+const near = (c) => Math.hypot(c.x - me.x, c.z - me.z) < 60;
+const vib = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-let sayT = null, sayAt = 0;
-function say(k, force) {
-  const t = performance.now();
-  if (!force && t - sayAt < 1600) return;
-  sayAt = t;
-  const el = $("#say");
-  el.textContent = (LINES[k] ? pick(LINES[k]) : k).replace("{o}", names.other);
-  el.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove("on"), 1500);
-}
 
 // ================== التحكم ==================
-const MAXV = 14, BOOSTV = 19, SLOWV = 6, IMP = 2.05, DECAY = 0.72;
-function tap(foot) {
-  if (phase !== "run") return;
-  ac();
-  const t = now, c = me;
-  $(foot === "L" ? "#fL" : "#fR").classList.add("hit");
-  setTimeout(() => $(foot === "L" ? "#fL" : "#fR").classList.remove("hit"), 80);
-  if (c.state === S_SIT || c.state === S_TRIP) return;
-  if (c.taps.length && t - c.taps[c.taps.length - 1] < 55) return;          // لمسة مزدوجة
-  c.taps.push(t); if (c.taps.length > 6) c.taps.shift();
-  // سرعة مبالغ فيها: الجمل يغضب ويجلس
-  const n = c.taps.length;
-  if (n >= 5 && t - c.taps[n - 5] < 430) {
-    c.state = S_SIT; c.until = t + 1500; c.v = 0; c.taps = []; c.last = ""; SND.blaa(); say("angry", true); vib(80); return;
-  }
-  if (c.last === foot) {                                                      // نفس الرجل مرتين
-    c.v *= 0.45; c.wob = t + 380; c.last = ""; SND.oops(); say("stumble"); return;
-  }
-  c.last = foot; c.idle = t;
-  const cap = c.slow > t ? SLOWV : c.boost > t ? BOOSTV : MAXV;
-  c.v = Math.min(cap, c.v + (c.boost > t ? IMP * 1.35 : IMP));
-  SND.step();
-  updNext();
-}
-function jump() {
-  if (phase !== "run") return;
-  const c = me;
-  if (c.state !== S_RUN) return;
-  c.state = S_JUMP; c.jumpT = now; c.until = now + 720; SND.jump();
-}
-function spit() {
-  if (phase !== "run" || !G || G.mode !== "live" || spits <= 0 || spitCd > now) return;
-  spits--; spitCd = now + 5000; spitSent++;
-  mySpitFx.push({ t: now });
-  $("#nSpit").textContent = spits; $("#bSpit").disabled = true; setTimeout(() => ($("#bSpit").disabled = spits <= 0), 5000);
-  SND.spit(); say("spitOut", true); pushPos(true);
-}
-function vib(ms) { try { navigator.vibrate?.(ms); } catch {} }
-function updNext() {
-  $("#fL").classList.toggle("next", me.last !== "L");
-  $("#fR").classList.toggle("next", me.last !== "R");
-}
-function bindPad() {
-  const on = (id, fn) => { const el = $(id); el.addEventListener("touchstart", (e) => { e.preventDefault(); fn(); }, { passive: false }); el.addEventListener("mousedown", (e) => { e.preventDefault(); fn(); }); };
-  on("#fL", () => tap("L")); on("#fR", () => tap("R")); on("#bJump", jump); on("#bSpit", spit);
-  addEventListener("keydown", (e) => {
-    if (e.repeat) return;
-    if (e.key === "ArrowLeft" || e.key === "a") tap("L");
-    else if (e.key === "ArrowRight" || e.key === "d") tap("R");
-    else if (e.key === " " || e.key === "ArrowUp" || e.key === "w") jump();
-    else if (e.key === "s") spit();
+let keyL = false, keyR = false, tilt = false, tiltG = 0;
+try { tilt = localStorage.getItem("ck_tilt") === "1"; } catch {}
+function bindControls() {
+  const zone = (el, set) => {
+    el.addEventListener("touchstart", (e) => { e.preventDefault(); set(true); }, { passive: false });
+    el.addEventListener("touchend", (e) => { e.preventDefault(); set(false); }, { passive: false });
+    el.addEventListener("touchcancel", () => set(false));
+    el.addEventListener("mousedown", () => set(true)); el.addEventListener("mouseup", () => set(false)); el.addEventListener("mouseleave", () => set(false));
+  };
+  // نصف الشاشة الأيسر/الأيمن كله للتوجيه
+  const touches = new Map();
+  const upd = () => { let l = false, r = false; for (const x of touches.values()) { if (x < innerWidth / 2) l = true; else r = true; } keyL = l; keyR = r; $("#sL").classList.toggle("on", l); $("#sR").classList.toggle("on", r); };
+  cv.addEventListener("touchstart", (e) => { for (const t of e.changedTouches) touches.set(t.identifier, t.clientX); upd(); e.preventDefault(); }, { passive: false });
+  cv.addEventListener("touchmove", (e) => { for (const t of e.changedTouches) touches.set(t.identifier, t.clientX); upd(); e.preventDefault(); }, { passive: false });
+  const end = (e) => { for (const t of e.changedTouches) touches.delete(t.identifier); upd(); };
+  cv.addEventListener("touchend", end); cv.addEventListener("touchcancel", end);
+  zone($("#sL"), (v) => { keyL = v; $("#sL").classList.toggle("on", v); });
+  zone($("#sR"), (v) => { keyR = v; $("#sR").classList.toggle("on", v); });
+  $("#item").addEventListener("touchstart", (e) => { e.preventDefault(); e.stopPropagation(); useItem(me); }, { passive: false });
+  $("#item").addEventListener("click", () => useItem(me));
+  addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "a") keyL = true; if (e.key === "ArrowRight" || e.key === "d") keyR = true; if (e.key === " " || e.key === "ArrowUp") useItem(me); });
+  addEventListener("keyup", (e) => { if (e.key === "ArrowLeft" || e.key === "a") keyL = false; if (e.key === "ArrowRight" || e.key === "d") keyR = false; });
+  addEventListener("deviceorientation", (e) => {
+    const land = Math.abs(window.orientation ?? (screen.orientation?.angle ?? 0)) === 90;
+    let g = land ? (e.beta ?? 0) * (((window.orientation ?? screen.orientation?.angle) === -90 || (screen.orientation?.angle === 270)) ? -1 : 1) : (e.gamma ?? 0);
+    tiltG = Math.max(-1, Math.min(1, g / 22));
   });
+}
+async function askTilt() {
+  try { if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); return r === "granted"; } } catch { return false; }
+  return true;
 }
 
 // ================== الفيزياء ==================
-function stepMe(dt) {
-  const c = me, t = now;
-  if ((c.state === S_SIT || c.state === S_TRIP) && t >= c.until) { c.state = S_RUN; c.idle = t; }
-  if (c.state === S_JUMP && t >= c.until) c.state = S_RUN;
-  if (c.state === S_RUN || c.state === S_JUMP) {
-    const cap = c.slow > t ? SLOWV : c.boost > t ? BOOSTV : MAXV;
-    c.v = Math.min(c.v, cap + 2) * Math.exp(-DECAY * dt * (c.state === S_JUMP ? 0.4 : 1));
-    if (c.v < 0.05) c.v = 0;
-  } else c.v = 0;
-  const d0 = c.d;
-  c.d += c.v * dt;
-  c.phase += c.v * dt * 1.15;
-  // العقبات
-  if (c.state !== S_JUMP) for (const b of C.bushes) {
-    if (!c.hit.has(b) && d0 < b - 0.6 && c.d >= b - 0.6) {
-      c.hit.add(b); c.d = b - 0.8; c.v = 0; c.state = S_TRIP; c.until = t + 1150; c.taps = []; c.last = "";
-      SND.trip(); vib(120); say("trip", true); break;
+let phase = "menu", t0 = 0, clock = 0, finishOrder = [];
+function steerInput(c, dt) {
+  if (c.human && !AUTO && !window.__bot) {
+    let u = (keyR ? 1 : 0) - (keyL ? 1 : 0);
+    if (tilt && !keyL && !keyR) u = Math.abs(tiltG) < 0.08 ? 0 : tiltG;
+    return u;
+  }
+  // الحاسوب: يتبع خطاً أمامه
+  c.lineT -= dt; if (c.lineT <= 0) { c.lineT = 2 + Math.random() * 3; c.line = (Math.random() * 2 - 1) * (W / 2 - 2.5); }
+  // يتجه نحو أقرب صندوق إذا لم يكن عنده سلاح
+  let la = Math.round((10 + c.v * 0.55) / SEG), tl = c.line;
+  if (!c.item) for (const b of boxes) { if (b.off > 0) continue; const d = (b.i - c.i + N) % N; if (d > 4 && d < la + 25) { tl = b.lat * 0.9; break; } }
+  const j = (c.i + la) % N, tx = P[j].x + NL[j].x * tl, tz = P[j].z + NL[j].z * tl;
+  let a = Math.atan2(tx - c.x, tz - c.z) - c.h; while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
+  let u = Math.max(-1, Math.min(1, -a * 2.6));
+  if (c.slowDust > 0) u += Math.sin(clock * 9 + c.k) * 0.5;
+  return u;
+}
+function botUseItems(c, dt) {
+  if (!c.item || (c.human && !AUTO && !window.__bot)) return;
+  c.useT -= dt; if (c.useT > 0) return;
+  const id = c.item.id, fwd = { x: Math.sin(c.h), z: Math.cos(c.h) };
+  const ahead = camels.find((o) => o !== c && !o.finish && (() => { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); return d < 40 && (dx * fwd.x + dz * fwd.z) / d > 0.93; })());
+  const behind = camels.find((o) => o !== c && !o.finish && o.prog < c.prog && c.prog - o.prog < 30);
+  if (id === "melon" && ahead) useItem(c);
+  else if (id === "dung" && behind) useItem(c);
+  else if (id === "date" || id === "shield" || id === "spit" || id === "storm") useItem(c);
+  else if (c.useT < -8) useItem(c);
+  if (!c.item) c.useT = 1 + Math.random() * 2;
+}
+function stepCamel(c, dt) {
+  const racing = phase === "race" && !c.finish;
+  const u = racing ? steerInput(c, dt) : 0;
+  c.steer += (u - c.steer) * Math.min(1, dt * 10);
+  // تحديث الموقع على الطريق
+  c.i = nearest(c.x, c.z, c.i);
+  const lat = latOf(c.x, c.z, c.i), off = Math.abs(lat) > W / 2 + 0.3;
+  // السرعة القصوى
+  let vmax = MAXV * (c.skill ?? 1);
+  if (c.kind === "bot") { const lead = Math.max(...camels.filter((o) => o.kind !== "bot").map((o) => o.prog)) - c.prog; vmax *= 1 + Math.max(-0.12, Math.min(0.1, lead / 400)); }   // تقارب السباق
+  if (off) vmax *= 0.55;
+  if (c.boost > 0) vmax *= 1.45;
+  if (c.slowDust > 0) vmax *= 0.8;
+  if (c.spin > 0) vmax = 4;
+  if (phase !== "race" && phase !== "done") vmax = 0;
+  const acc = c.v < vmax ? ACC * (c.boost > 0 ? 1.8 : 1) : -22;
+  c.v = Math.max(0, Math.min(c.v + acc * dt, Math.max(vmax, c.v - 30 * dt)));
+  if (c.finish) c.v *= 1 - dt * 0.6;
+  // الانعطاف + الانزلاق (Mini-turbo)
+  const turn = (1.65 - Math.min(0.55, c.v / 80)) * (c.v > 1 ? 1 : c.v);
+  if (c.spin <= 0) c.h -= c.steer * turn * dt * (c.air > 0 ? 0.3 : 1);
+  if (Math.abs(c.steer) > 0.75 && c.v > 15 && !off && c.spin <= 0) { c.driftT += dt; if (c.driftT > 0.9 && c.drift < 1) { c.drift = 1; if (c.human) SND.spark(); } }
+  else { if (c.drift && c.driftT > 0.9) { c.boost = Math.max(c.boost, 0.9); if (c.human) { SND.boost(); say("💨 انزلاق + توربو!"); } } c.drift = 0; c.driftT = 0; }
+  const slide = c.drift ? c.steer * 0.35 : 0;
+  c.x += Math.sin(c.h + slide) * c.v * dt; c.z += Math.cos(c.h + slide) * c.v * dt;
+  // لا يبتعد كثيراً عن الطريق
+  c.i = nearest(c.x, c.z, c.i);
+  const l2 = latOf(c.x, c.z, c.i), lim = W / 2 + 14;
+  if (Math.abs(l2) > lim) { const k = (Math.abs(l2) - lim) * Math.sign(l2); c.x -= NL[c.i].x * k; c.z -= NL[c.i].z * k; c.v *= 0.9; }
+  // الارتفاع + القفز من الكثبان
+  const gy = P[c.i].y;
+  if (c.air > 0 || c.y > gy + 0.05) { c.vy -= 28 * dt; c.y += c.vy * dt; if (c.y <= gy) { c.y = gy; c.vy = 0; if (c.air > 0.25 && near(c)) tone(120, 60, 0.15, "triangle", 0.15); c.air = 0; } else c.air += dt; }
+  else {
+    const slope = (P[(c.i + 2) % N].y - P[c.i].y) / (2 * SEG);
+    if (RAMPS.some((r) => (c.i - r + N) % N < 2 && (c.i - r + N) % N >= 0) && c.v > 12 && c.air === 0) { c.vy = c.v * 0.42; c.air = 0.01; c.y = gy + 0.06; if (c.human) say(pick(["🐪 طيراااان!", "🚀 ويييييي!"])); }
+    else c.y = gy;
+  }
+  // اللفّات والتقدّم
+  const di = c.i - (c.prevI ?? c.i);
+  if (di < -N / 2 && c.half) { c.lap++; c.half = false; if (c.human && c.lap < LAPS && racing) { SND.lap(); say(c.lap === LAPS - 1 ? "🏁 آخر لفّة!" : `🔄 لفّة ${c.lap + 1}/${LAPS}`, true); } }
+  if (c.i > N * 0.45 && c.i < N * 0.55) c.half = true;
+  c.prevI = c.i;
+  if (!c.started && c.i < N * 0.3) c.started = true;
+  c.prog = c.lap * N + c.i + (!c.started && c.i > N * 0.5 ? -N : 0);
+  if (racing && c.lap >= LAPS) { c.finish = clock; finishOrder.push(c); netEv("fin", { k: c.k, t: clock }); if (c.human) onFinish(); }
+  // المؤقتات
+  for (const k of ["boost", "spin", "shield", "slowDust"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+  if (c.spin > 0) c.spinA += dt * 13; else c.spinA = 0;
+  botUseItems(c, dt);
+}
+function collide() {
+  for (let a = 0; a < camels.length; a++) for (let b = a + 1; b < camels.length; b++) {
+    const A = camels[a], B = camels[b];
+    if (A.kind === "ghost" || B.kind === "ghost" || (!A.local && !B.local)) continue;
+    const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
+    if (d < 2.4 && d > 0.01) { const k = (2.4 - d) / (A.local && B.local ? 2 : 1), nx = dx / d, nz = dz / d; if (A.local) { A.x -= nx * k; A.z -= nz * k; } if (B.local) { B.x += nx * k; B.z += nz * k; } if ((A.human || B.human) && d < 2) { A.wob = B.wob = 0.3; } }
+  }
+}
+function stepItems(dt) {
+  // الصناديق
+  for (const b of boxes) {
+    b.m.rotation.y += dt * 1.8; b.m.rotation.x += dt * 0.7; b.m.position.y = b.y + Math.sin(clock * 3 + b.x) * 0.25;
+    if (b.off > 0) { b.off -= dt; b.m.visible = b.off <= 0; continue; }
+    for (const c of camels) if (c.local && !c.item && c.roll <= 0 && Math.hypot(c.x - b.x, c.z - b.z) < 2.2 && Math.abs(c.y + 1.4 - b.y) < 3) {
+      b.off = 3; b.m.visible = false; netEv("bx", { b: boxes.indexOf(b) });
+      const it = rollItem(place(c));
+      if (c.human) { c.roll = 1.1; SND.box(); $("#item").classList.add("roll"); $("#item").classList.remove("empty"); rollAnim(it); }
+      else c.item = it;
+      break;
     }
   }
-  for (const x of C.dates) if (!c.eaten.has(x) && d0 < x && c.d >= x) { c.eaten.add(x); c.boost = t + 2600; SND.date(); say("date", true); }
-  if (c.v < 0.3 && c.state === S_RUN && t - c.idle > 3500) { c.idle = t; say("idle"); }
-  if (d0 < L - 100 && c.d >= L - 100) say("near");
-}
-// الشبح: يعيد تشغيل تسجيل السباق (عيّنة كل 100ms: المسافة×10 ×4 + الحالة)
-function ghostAt(rec, ms) {
-  if (!rec?.length) return { d: 0, s: 0 };
-  const i = ms / 100, a = Math.floor(i);
-  if (a >= rec.length - 1) { const v = rec[rec.length - 1]; return { d: Math.floor(v / 4) / 10, s: v % 4, done: true }; }
-  const v0 = rec[Math.max(0, a)], v1 = rec[a + 1], f = i - a;
-  const d0 = Math.floor(v0 / 4) / 10, d1 = Math.floor(v1 / 4) / 10;
-  return { d: d0 + (d1 - d0) * f, s: v0 % 4, v: (d1 - d0) * 10 };
-}
-function stepOther(dt, ms) {
-  if (!other) return;
-  const o = other;
-  let target, st = 0;
-  if (o.ghost) { const g = ghostAt(o.ghost, ms); target = g.d; st = g.s; }
-  else {                                                     // مباشر: نتوقّع الموقع بين التحديثات
-    const age = Math.min(800, performance.now() - liveOther.at);
-    target = liveOther.f ? L : Math.min(L, liveOther.d + (liveOther.s === S_RUN || liveOther.s === S_JUMP ? liveOther.v * age / 1000 : 0));
-    st = liveOther.s;
+  for (const c of camels) if (c.local && c.roll > 0) { c.roll -= dt; if (c.roll <= 0) { c.roll = 0; } }
+  // المقذوفات
+  for (let s = shots.length - 1; s >= 0; s--) {
+    const o = shots[s]; o.t += dt;
+    if (o.kind === "spit" && o.tgt) { const dx = o.tgt.x - o.x, dz = o.tgt.z - o.z, d = Math.hypot(dx, dz) || 1, sp = 46; o.vx += (dx / d * sp - o.vx) * Math.min(1, dt * 5); o.vz += (dz / d * sp - o.vz) * Math.min(1, dt * 5); }
+    o.x += o.vx * dt; o.z += o.vz * dt; o.i = nearest(o.x, o.z, o.i);
+    const gy = P[o.i].y; o.y += ((o.kind === "spit" ? gy + 2.6 : gy + 1.3 + Math.abs(Math.sin(o.t * 9)) * 1.4) - o.y) * Math.min(1, dt * 6);
+    o.s.position.set(o.x, o.y, o.z); o.s.material.rotation += dt * 8;
+    let gone = o.t > o.life;
+    for (const c of camels) if (c.local && (c !== o.owner || o.t > 0.6) && Math.hypot(c.x - o.x, c.z - o.z) < 2.3) { hitCamel(c, o.kind, o.owner); if (near(c)) SND.splat(); netEv("hit", { sid: o.sid }); gone = true; break; }
+    if (gone) { scene.remove(o.s); shots.splice(s, 1); }
   }
-  const prev = o.d;
-  o.d += (target - o.d) * Math.min(1, dt * 8);
-  o.v = Math.max(0, (o.d - prev) / Math.max(dt, 0.001));
-  o.phase += o.v * dt * 1.15;
-  if (st === S_JUMP && o.state !== S_JUMP) o.jumpT = now;
-  o.state = st;
+  for (let s = traps.length - 1; s >= 0; s--) {
+    const o = traps[s]; o.t += dt; o.s.position.y += Math.sin(clock * 6) * 0.004;
+    let gone = o.t > 25;
+    for (const c of camels) if (c.local && (c !== o.owner || o.t > 1.2) && Math.hypot(c.x - o.x, c.z - o.z) < 2) { hitCamel(c, "dung", o.owner); netEv("hit", { sid: o.sid }); gone = true; break; }
+    if (gone) { scene.remove(o.s); traps.splice(s, 1); }
+  }
+}
+function rollAnim(final) {
+  let n = 0; const el = $("#item");
+  const iv = setInterval(() => { el.textContent = ITEMS[n++ % ITEMS.length].e; }, 70);
+  setTimeout(() => { clearInterval(iv); me.item = final; el.classList.remove("roll"); updItem(); SND.got(); }, 1100);
+}
+function updItem() { const el = $("#item"); el.textContent = me.item ? me.item.e : "🎁"; el.classList.toggle("empty", !me.item); }
+
+// ================== الرسوم المتحركة للجِمال ==================
+function animCamel(c, dt) {
+  const m = c.m;
+  m.G.position.set(c.x, c.y, c.z);
+  m.G.rotation.y = c.h + (c.drift ? c.steer * -0.35 : 0);
+  m.body.rotation.y = c.spin > 0 ? c.spinA : 0;
+  m.body.rotation.z = c.steer * -0.12 * Math.min(1, c.v / 15) + (c.wob > 0 ? Math.sin(clock * 40) * 0.08 : 0);
+  if (c.wob > 0) c.wob -= dt;
+  c.phase += c.v * dt * 0.42;
+  const run = Math.min(1, c.v / 12), ph = c.phase * 2.4, air = c.air > 0;
+  m.body.position.y = air ? 0 : Math.abs(Math.sin(ph)) * 0.35 * run;
+  const legA = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5];
+  m.legs.forEach((l, i) => {
+    const a = air ? (i < 2 ? -0.9 : 0.9) : Math.sin(ph + legA[i]) * 0.8 * run;
+    l.hip.rotation.x = a; l.knee.rotation.x = air ? 1.2 : Math.max(0, -Math.sin(ph + legA[i] + 0.8)) * 1.1 * run;
+  });
+  m.neck.rotation.x = Math.sin(ph * 2) * 0.12 * run - (c.boost > 0 ? 0.25 : 0);
+  m.head.rotation.z = c.spin > 0 ? Math.sin(clock * 20) * 0.4 : 0;
+  m.tongue.visible = c.boost > 0 || c.v > 24 || c.spin > 0;
+  m.tail.rotation.z = Math.sin(clock * 8 + c.k) * 0.5;
+  m.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * (0.6 + Math.sin(clock * 14 * Math.max(0.3, run) + i * 3) * 0.6 * Math.max(0.3, run)); a.rotation.x = -0.5; });
+  m.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * 0.33 + (c.spin > 0 ? Math.cos(clock * 25 + i) * 0.08 : 0); e.position.y = 0.26 + (c.spin > 0 ? Math.sin(clock * 25 + i) * 0.08 : 0); });
+  m.stars.visible = c.spin > 0 || c.slowDust > 0; m.stars.rotation.y += dt * 6;
+  m.bub.visible = c.shield > 0; if (c.shield > 0) m.bub.material.opacity = 0.18 + Math.sin(clock * 6) * 0.07;
+  m.sp.visible = c.drift > 0 || (c.driftT > 0.4); m.spm.color.set(c.drift ? 0xff9100 : 0x40c4ff);
+  m.sh.position.y = (P[c.i].y - c.y) + 0.08;
 }
 
-// ================== الرسم ==================
-function resize() {
-  DPR = Math.min(2, devicePixelRatio || 1);
-  W = innerWidth; H = innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+// ================== الكاميرا والواجهة ==================
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+let camInit = false, shake = 0;
+function updCam(dt) {
+  const c = me, fx = Math.sin(c.h), fz = Math.cos(c.h);
+  const port = innerWidth < innerHeight, back = (port ? 8.5 : 7.2) + Math.min(2, c.v / 15), up = port ? 5.2 : 4.2;
+  const tp = new THREE.Vector3(c.x - fx * back, c.y + up, c.z - fz * back);
+  const tl = new THREE.Vector3(c.x + fx * 10, c.y + (innerWidth < innerHeight ? 0.6 : 1.8), c.z + fz * 10);
+  if (!camInit) { camPos.copy(tp); camLook.copy(tl); camInit = true; }
+  camPos.lerp(tp, Math.min(1, dt * 9)); camLook.lerp(tl, Math.min(1, dt * 12));
+  cam.position.copy(camPos); if (shake > 0) { shake -= dt; cam.position.x += (Math.random() - 0.5) * 0.4; cam.position.y += (Math.random() - 0.5) * 0.4; }
+  cam.lookAt(camLook);
+  const tf = (me.boost > 0 ? 80 : 0) + (innerWidth < innerHeight ? 78 : 64);
+  cam.fov += (tf - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix();
 }
-addEventListener("resize", resize);
-
-const PPM = () => Math.max(26, Math.min(W, H * 1.6) / 22);        // بكسل لكل متر
-function lanes() {
-  const pad = Math.min(H * 0.24, 140) + 10;                        // مكان الأزرار
-  const top = H * 0.36, bot = H - pad;
-  return { far: top + (bot - top) * 0.34, near: top + (bot - top) * 0.9, horizon: top };
+// الخريطة الصغيرة
+const mini = $("#mini"), mx = mini.getContext("2d");
+let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+for (const p of P) { bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z); }
+const msc = 200 / Math.max(bx1 - bx0, bz1 - bz0);
+const mp = (x, z) => [120 - ((x - (bx0 + bx1) / 2) * msc), 120 + (z - (bz0 + bz1) / 2) * msc * -1];
+function drawMini() {
+  mx.clearRect(0, 0, 240, 240);
+  mx.lineWidth = 14; mx.strokeStyle = "rgba(255,255,255,.85)"; mx.lineJoin = "round"; mx.beginPath();
+  P.forEach((p, i) => { const [a, b] = mp(p.x, p.z); i ? mx.lineTo(a, b) : mx.moveTo(a, b); }); mx.closePath(); mx.stroke();
+  for (const c of [...camels].reverse()) { const [a, b] = mp(c.x, c.z); mx.fillStyle = "#" + c.color.toString(16).padStart(6, "0"); mx.beginPath(); mx.arc(a, b, c.human ? 13 : 10, 0, 7); mx.fill(); mx.lineWidth = 3; mx.strokeStyle = "#fff"; mx.stroke(); }
 }
-function draw() {
-  const ppm = PPM(), cam = me.d - (W * 0.3) / ppm, ln = lanes();
-  // السماء
-  const sky = ctx.createLinearGradient(0, 0, 0, ln.horizon);
-  sky.addColorStop(0, "#7ec8f0"); sky.addColorStop(1, "#ffe4b0");
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, ln.horizon + 2);
-  // الشمس
-  ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(W * 0.82, ln.horizon * 0.42, Math.min(W, H) * 0.07, 0, 7); ctx.fill();
-  ctx.fillStyle = "rgba(255,243,176,.35)"; ctx.beginPath(); ctx.arc(W * 0.82, ln.horizon * 0.42, Math.min(W, H) * 0.11, 0, 7); ctx.fill();
-  // كثبان بعيدة (منظور)
-  dunes(cam * ppm * 0.15, ln.horizon, ln.horizon * 0.25, "#f6c27a", 0.0021);
-  dunes(cam * ppm * 0.35, ln.horizon + 4, ln.horizon * 0.15, "#eeaa5c", 0.0037);
-  // الرمل
-  const sand = ctx.createLinearGradient(0, ln.horizon, 0, H);
-  sand.addColorStop(0, "#f3b864"); sand.addColorStop(1, "#e89a45");
-  ctx.fillStyle = sand; ctx.fillRect(0, ln.horizon, W, H - ln.horizon);
-  // خطوط المسارين
-  for (const [y, sc] of [[ln.far, 0.62], [ln.near, 1]]) {
-    ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fillRect(0, y - 3 * sc, W, 6 * sc);
-  }
-  // علامات المسافة + خط النهاية
-  const sx = (d, sc = 1) => W * 0.3 + (d - me.d) * ppm * (sc === 1 ? 1 : 1);
-  ctx.font = `800 ${Math.round(ppm * 0.55)}px system-ui`; ctx.textAlign = "center";
-  for (let m = 100; m < L; m += 100) {
-    const x = sx(m); if (x < -50 || x > W + 50) continue;
-    ctx.fillStyle = "rgba(120,60,10,.35)"; ctx.fillRect(x - 2, ln.horizon + 8, 4, H);
-    ctx.fillStyle = "#7a3d0a"; ctx.fillText(m + "m", x, ln.horizon + ppm * 0.9);
-  }
-  const fx = sx(L);
-  if (fx > -80 && fx < W + 200) finishLine(fx, ln, ppm);
-  // زينة (صبّار، حجارة، خيام)
-  for (const o of C.deco) { const x = sx(o.x); if (x > -60 && x < W + 60) decor(x, ln.horizon + 10 + (o.k % 2) * 6, o.k, o.s * ppm * 0.03); }
-  // العقبات والتمر للمسارين
-  for (const [y, sc, c] of [[ln.far, 0.62, other], [ln.near, 1, me]]) {
-    if (!c && sc !== 1) continue;
-    for (const b of C.bushes) { const x = sx(b); if (x > -60 && x < W + 60) bush(x, y, ppm * sc, c && c.hit?.has(b)); }
-    for (const d of C.dates) { const x = sx(d); if (x > -40 && x < W + 40 && !(c === me ? me.eaten.has(d) : (c && c.d > d))) date(x, y, ppm * sc); }
-  }
-  // الجملان: البعيد أولاً
-  if (other) camel(sx(other.d), ln.far, ppm * 0.62, other, colors.other, otherLabel || names.other, other.ghost ? 0.55 : 1);
-  camel(W * 0.3, ln.near, ppm, me, colors.me, names.me, 1);
-  // البصقات الطائرة
-  mySpitFx = mySpitFx.filter((s) => now - s.t < 600);
-  for (const s of mySpitFx) {
-    const k = (now - s.t) / 600, x0 = W * 0.3 + ppm * 1.6, y0 = ln.near - ppm * 2.6, x1 = other ? sx(other.d) : x0 + 200, y1 = ln.far - ppm * 1.4;
-    ctx.fillStyle = "#8bc34a";
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * (k - i * 0.04), y0 + (y1 - y0) * (k - i * 0.04) - Math.sin(k * Math.PI) * 50, ppm * (0.22 - i * 0.04), 0, 7); ctx.fill(); }
-  }
+let sayT = null;
+function say(t, force) {
+  const el = $("#say"); if (!force && el.classList.contains("on")) return;
+  el.textContent = t; el.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove("on"), 1500);
 }
-function dunes(off, base, h, col, f) {
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, base);
-  for (let x = 0; x <= W + 10; x += 10) { const X = x + off; ctx.lineTo(x, base - h * (0.55 + 0.25 * Math.sin(X * f) + 0.2 * Math.sin(X * f * 2.3 + 1))); }
-  ctx.lineTo(W, base + 2); ctx.lineTo(0, base + 2); ctx.fill();
+const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const fmt2 = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+let lastPlace = 0, lastHud = 0;
+function hud() {
+  const pl = place(me) + 1;
+  $("#pos").innerHTML = `${pl}<small>/4</small>`;
+  $("#lap").textContent = `${Math.min(LAPS, me.lap + 1)}/${LAPS}`;
+  $("#clk").textContent = fmt(Math.max(0, clock));
+  if (phase === "race" && pl !== lastPlace && lastPlace) say(pl < lastPlace ? pick(["🔥 تجاوزت!", "😎 باي باي!", `🔥 أنت ${pl}!`]) : pick(["😱 سبقوك!", "😤 لا لا لا!"]));
+  lastPlace = pl;
+  drawMini();
 }
-function finishLine(x, ln, ppm) {
-  const sq = ppm * 0.4;
-  for (let y = ln.horizon + 10, i = 0; y < H; y += sq, i++) {
-    ctx.fillStyle = i % 2 ? "#222" : "#fff"; ctx.fillRect(x, y, sq, sq);
-    ctx.fillStyle = i % 2 ? "#fff" : "#222"; ctx.fillRect(x + sq, y, sq, sq);
-  }
-  // لافتة + جمهور
-  ctx.fillStyle = "#c62828"; ctx.fillRect(x - ppm * 0.2, ln.horizon - ppm * 3.2, ppm * 0.3, ppm * 3.4); ctx.fillRect(x + ppm * 3.4, ln.horizon - ppm * 3.2, ppm * 0.3, ppm * 3.4);
-  ctx.fillStyle = "#ffeb3b"; ctx.fillRect(x - ppm * 0.2, ln.horizon - ppm * 3.4, ppm * 3.9, ppm * 1.1);
-  ctx.fillStyle = "#b71c1c"; ctx.font = `900 ${Math.round(ppm * 0.7)}px system-ui`; ctx.textAlign = "center";
-  ctx.fillText("🏁 النهاية", x + ppm * 1.75, ln.horizon - ppm * 2.6);
-  ctx.font = `${Math.round(ppm * 0.9)}px system-ui`;
-  const crowd = ["🙌", "😄", "👏", "🥳", "😂", "👳", "🧕", "🎉"];
-  for (let i = 0; i < 8; i++) ctx.fillText(crowd[i], x + ppm * (4.5 + i * 1.1), ln.horizon - ppm * 0.2 + Math.sin(now / 150 + i) * ppm * 0.15);
-}
-function decor(x, y, k, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (k === 0 || k === 3) {                       // صبّار
-    ctx.fillStyle = "#4e8f3a"; ctx.fillRect(-6, -50, 12, 50); ctx.fillRect(-20, -34, 8, 18); ctx.fillRect(-20, -22, 18, 7); ctx.fillRect(12, -40, 8, 16); ctx.fillRect(4, -30, 16, 7);
-  } else if (k === 1) {                           // حجر
-    ctx.fillStyle = "#b98a5a"; ctx.beginPath(); ctx.ellipse(0, -8, 22, 12, 0, 0, 7); ctx.fill();
-  } else if (k === 2) {                           // خيمة
-    ctx.fillStyle = "#fff3e0"; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(0, -36); ctx.lineTo(40, 0); ctx.fill();
-    ctx.fillStyle = "#8d4e1a"; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, -18); ctx.lineTo(8, 0); ctx.fill();
-  } else {                                        // نخلة
-    ctx.fillStyle = "#8d5a2b"; ctx.fillRect(-4, -70, 8, 70);
-    ctx.fillStyle = "#3d8b37"; for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(0, -70); ctx.rotate(-1.5 + i * 0.75); ctx.beginPath(); ctx.ellipse(18, 0, 22, 6, 0, 0, 7); ctx.fill(); ctx.restore(); }
-  }
-  ctx.restore();
-}
-function bush(x, y, ppm, hit) {
-  ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(0, 2, ppm * 0.9, ppm * 0.18, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = hit ? "#8a9a4a" : "#5d8b2f";
-  for (const [dx, dy, r] of [[-0.45, -0.35, 0.45], [0.35, -0.4, 0.5], [0, -0.75, 0.5], [0.05, -0.25, 0.55]]) { ctx.beginPath(); ctx.arc(dx * ppm, dy * ppm, r * ppm, 0, 7); ctx.fill(); }
-  ctx.fillStyle = "#e53935"; for (const [dx, dy] of [[-0.3, -0.6], [0.3, -0.85], [0.45, -0.3]]) { ctx.beginPath(); ctx.arc(dx * ppm, dy * ppm, ppm * 0.08, 0, 7); ctx.fill(); }
-  ctx.restore();
-}
-function date(x, y, ppm) {
-  const b = Math.sin(now / 200 + x) * ppm * 0.15;
-  ctx.save(); ctx.translate(x, y - ppm * 1.4 + b);
-  ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(0, 0, ppm * 0.55, 0, 7); ctx.fill();
-  ctx.fillStyle = "#7b3f00"; ctx.beginPath(); ctx.ellipse(0, 0, ppm * 0.22, ppm * 0.36, 0.3, 0, 7); ctx.fill();
-  ctx.fillStyle = "#a0522d"; ctx.beginPath(); ctx.ellipse(-ppm * 0.06, -ppm * 0.1, ppm * 0.07, ppm * 0.15, 0.3, 0, 7); ctx.fill();
-  ctx.restore();
-}
-// 🐪 الجمل الكرتوني
-function camel(x, y, s, c, col, name, alpha) {
-  const t = now, st = c.state;
-  let jy = 0;
-  if (st === S_JUMP) { const k = Math.min(1, (t - c.jumpT) / 720); jy = -Math.sin(k * Math.PI) * s * 2.2; }
-  const run = Math.min(1, c.v / 10), ph = c.phase * 2.2;
-  const bob = st === S_RUN ? Math.abs(Math.sin(ph)) * s * 0.18 * run : 0;
-  ctx.save(); ctx.globalAlpha = alpha;
-  // الظل
-  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.ellipse(x, y + 2, s * 1.9 * (1 + jy / (s * 8)), s * 0.3, 0, 0, 7); ctx.fill();
-  ctx.translate(x, y + jy - bob);
-  if (st === S_TRIP) { const k = Math.min(1, (t - (c.until - 1150)) / 600); ctx.translate(0, -s * 1.4); ctx.rotate(k < 1 ? k * Math.PI * 2 : 0); ctx.translate(0, s * 1.4 * (k < 1 ? 1 : 0.3)); }
-  if (c.wob > t) ctx.rotate(Math.sin(t / 30) * 0.12);
-  const sit = st === S_SIT ? 1 : 0;
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
-  const body = "#d9a066", dark = "#b77c42";
-  // الأرجل (أربع)
-  const legY = -s * 1.9 * (sit ? 0.45 : 1);
-  const leg = (lx, a, back) => {
-    ctx.strokeStyle = back ? dark : body; ctx.lineWidth = s * 0.32;
-    if (sit) { ctx.beginPath(); ctx.moveTo(lx, legY); ctx.lineTo(lx + s * 0.5, -s * 0.2); ctx.lineTo(lx - s * 0.2, -s * 0.1); ctx.stroke(); return; }
-    if (st === S_JUMP) a = back ? 0.9 : -0.9;
-    const kx = lx + Math.sin(a) * s * 0.55, ky = legY + s * 0.95, fx2 = lx + Math.sin(a * 1.4) * s * 0.75, fy = -Math.max(0, Math.cos(a)) * s * 0.18 * run;
-    ctx.beginPath(); ctx.moveTo(lx, legY); ctx.lineTo(kx, ky); ctx.lineTo(fx2, fy); ctx.stroke();
-    ctx.fillStyle = "#6d4c2a"; ctx.beginPath(); ctx.ellipse(fx2 + s * 0.08, fy, s * 0.2, s * 0.1, 0, 0, 7); ctx.fill();
-  };
-  const A = Math.sin(ph) * 0.7 * run + (st === S_RUN && run < 0.05 ? 0 : 0);
-  leg(-s * 0.9, -A, true); leg(s * 0.6, A, true);
-  // الذيل
-  ctx.strokeStyle = dark; ctx.lineWidth = s * 0.12; ctx.beginPath(); ctx.moveTo(-s * 1.45, legY - s * 0.5);
-  ctx.quadraticCurveTo(-s * 1.9, legY + Math.sin(t / 120) * s * 0.3, -s * 1.75, legY + s * 0.5); ctx.stroke();
-  // الجسم + السنام
-  ctx.fillStyle = body;
-  ctx.beginPath(); ctx.ellipse(0, legY - s * 0.45, s * 1.55, s * 0.72, 0, 0, 7); ctx.fill();
-  const hb = Math.sin(ph * 2) * s * 0.06 * run;
-  ctx.beginPath(); ctx.ellipse(-s * 0.15, legY - s * 1.05 + hb, s * 0.85, s * 0.62, -0.1, Math.PI, 0); ctx.fill();
-  leg(-s * 0.7, A, false); leg(s * 0.85, -A, false);
-  // السرج (لون اللاعب)
-  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(-s * 0.1, legY - s * 1.05 + hb, s * 0.75, s * 0.22, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = "#ffd54f"; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(-s * 0.1 + i * s * 0.3, legY - s * 0.86 + hb, s * 0.06, 0, 7); ctx.fill(); }
-  // الرقبة والرأس
-  const nod = st === S_RUN ? Math.sin(ph) * 0.12 * run : st === S_SIT ? -0.35 : 0;
-  ctx.save(); ctx.translate(s * 1.3, legY - s * 0.65); ctx.rotate(nod);
-  ctx.strokeStyle = body; ctx.lineWidth = s * 0.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.75, -s * 0.2, s * 0.65, -s * 1.35); ctx.stroke();
-  ctx.translate(s * 0.75, -s * 1.5);
-  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(s * 0.25, 0, s * 0.62, s * 0.36, 0.15, 0, 7); ctx.fill();
-  // الأذن
-  ctx.beginPath(); ctx.ellipse(-s * 0.2, -s * 0.3, s * 0.1, s * 0.2, -0.5, 0, 7); ctx.fill();
-  // الفم والشفاه
-  ctx.fillStyle = "#c98b52"; ctx.beginPath(); ctx.ellipse(s * 0.75, s * 0.1, s * 0.2, s * 0.18, 0, 0, 7); ctx.fill();
-  if (c.boost > t || (st === S_RUN && run > 0.85)) { ctx.fillStyle = "#e57373"; ctx.beginPath(); ctx.ellipse(s * 0.85, s * 0.28, s * 0.12, s * 0.2, 0.4, 0, 7); ctx.fill(); }   // اللسان
-  // العيون الكبيرة المضحكة
-  const look = Math.sin(t / 400) * s * 0.04;
-  for (const [ex, er] of [[s * 0.18, 0.2], [s * 0.42, 0.17]]) {
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, -s * 0.12, s * er, 0, 7); ctx.fill();
-    ctx.strokeStyle = "#3e2723"; ctx.lineWidth = s * 0.03; ctx.stroke();
-    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(ex + s * 0.05 + look + (st === S_TRIP ? Math.sin(t / 40) * s * 0.06 : 0), -s * 0.1 + (st === S_TRIP ? Math.cos(t / 40) * s * 0.06 : 0), s * er * 0.45, 0, 7); ctx.fill();
-  }
-  if (st === S_SIT) {                    // حواجب غاضبة + بخار
-    ctx.strokeStyle = "#3e2723"; ctx.lineWidth = s * 0.07;
-    ctx.beginPath(); ctx.moveTo(s * 0.02, -s * 0.36); ctx.lineTo(s * 0.32, -s * 0.28); ctx.moveTo(s * 0.58, -s * 0.33); ctx.lineTo(s * 0.32, -s * 0.28); ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,.8)";
-    for (let i = 0; i < 3; i++) { const k = ((t / 500) + i / 3) % 1; ctx.beginPath(); ctx.arc(-s * 0.3 - k * s * 0.4, -s * 0.5 - k * s * 0.9, s * (0.1 + k * 0.15), 0, 7); ctx.fill(); }
-  }
-  ctx.restore();
-  // الراكب بعمامة (لون اللاعب)
-  ctx.save(); ctx.translate(-s * 0.1, legY - s * 1.25 + hb);
-  const flail = Math.sin(t / (st === S_RUN ? 60 : 200)) * 0.8 * Math.max(0.2, run);
-  ctx.strokeStyle = "#5d4037"; ctx.lineWidth = s * 0.14;
-  ctx.beginPath(); ctx.moveTo(0, -s * 0.5); ctx.lineTo(s * 0.45, -s * 0.9 + flail * s * 0.3); ctx.moveTo(0, -s * 0.5); ctx.lineTo(-s * 0.4, -s * 1.0 - flail * s * 0.3); ctx.stroke();
-  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, -s * 0.35, s * 0.28, s * 0.42, 0, 0, 7); ctx.fill();          // الدرّاعة
-  ctx.fillStyle = "#8d5524"; ctx.beginPath(); ctx.arc(0, -s * 0.95, s * 0.22, 0, 7); ctx.fill();                       // الرأس
-  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, -s * 1.1, s * 0.28, s * 0.15, 0, 0, 7); ctx.fill();            // العمامة
-  ctx.strokeStyle = col; ctx.lineWidth = s * 0.08; ctx.beginPath(); ctx.moveTo(-s * 0.22, -s * 1.05); ctx.quadraticCurveTo(-s * 0.6, -s * 1.0 + Math.sin(t / 90) * s * 0.15, -s * 0.8, -s * 0.8); ctx.stroke();
-  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.1, -s * 0.95, s * 0.05, 0, 7); ctx.fill();
-  ctx.restore();
-  ctx.restore();
-  // الاسم + تأثيرات
-  ctx.save(); ctx.globalAlpha = alpha;
-  ctx.font = `800 ${Math.max(11, Math.round(s * 0.42))}px system-ui`; ctx.textAlign = "center";
-  const ny = y + jy - s * 5.1;
-  const tw = ctx.measureText(name).width + 14;
-  ctx.fillStyle = "rgba(0,0,0,.35)"; roundRect(x - tw / 2, ny - s * 0.42, tw, s * 0.6, s * 0.3); ctx.fill();
-  ctx.fillStyle = "#fff"; ctx.fillText(name, x, ny);
-  if (c.boost > t) { ctx.font = `${Math.round(s * 0.6)}px system-ui`; for (let i = 0; i < 3; i++) ctx.fillText("✨", x - s * 1.8 - i * s * 0.6, y - s * (1 + i * 0.5) + Math.sin(t / 80 + i) * s * 0.2); }
-  if (c.v > 9 && st === S_RUN) { ctx.fillStyle = "rgba(255,230,180,.7)"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x - s * 2 - i * s * 0.5 - (t / 20 % 20), y - s * 0.1, s * (0.25 - i * 0.04), 0, 7); ctx.fill(); } }
-  if (c.slow > t || c.spatAt > t) { ctx.font = `${Math.round(s * 0.7)}px system-ui`; ctx.fillText("🤢", x + s * 2.4, y - s * 3.3); }
-  ctx.restore();
-}
-function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // ================== الحلقة ==================
-let lastT = performance.now(), wasAhead = null;
+let last = performance.now();
 function frame(t) {
-  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
-  now = t;
-  const ms = phase === "run" || phase === "finish" ? t - t0 : 0;
-  if (phase === "run") {
-    stepMe(dt);
-    if (t - lastRec >= 100) { lastRec = t; ghostRec.push(Math.round(Math.min(me.d, L) * 10) * 4 + me.state); }
-    if (me.d >= L) finish(ms);
-  } else if (phase === "finish") { me.v *= 0.95; me.d += me.v * dt; me.phase += me.v * dt; }
-  if (phase === "run" || phase === "finish") stepOther(dt, ms);
-  if (other && phase === "run") {
-    const ahead = me.d > other.d + 1.5 ? true : me.d < other.d - 1.5 ? false : wasAhead;
-    if (wasAhead !== null && ahead !== wasAhead && ahead !== null) say(ahead ? "pass" : "passed");
-    wasAhead = ahead;
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (phase === "race" || phase === "done") clock = (performance.now() - startLocal) / 1000;
+  if (me && phase !== "menu") {
+    for (const c of camels) { if (c.local) stepCamel(c, dt); else if (c.kind === "ghost") ghostStep(c, dt); else netStep(c, dt); }
+    collide(); stepItems(dt);
+    if (phase === "race") { recGhost(); netTick(); }
+    if (phase === "done") netTick();
   }
-  draw();
-  if (phase === "run" || phase === "finish") {
-    const shown = phase === "finish" ? finishMs : ms;
-    $("#clk").textContent = fmt(shown);
-    $("#pM").style.left = `${6 + 82 * Math.min(1, me.d / L)}%`;
-    if (other) $("#pO").style.left = `${6 + 82 * Math.min(1, other.d / L)}%`;
-  }
+  if (me) { for (const c of camels) animCamel(c, dt); updCam(dt); }
+  if (me && t - lastHud > 120 && phase !== "menu" && phase !== "lobby") { lastHud = t; hud(); }
+  if (!me) { const a = performance.now() / 9000; cam.position.set(Math.cos(a) * 190, 60, 70 + Math.sin(a) * 190); cam.lookAt(0, 0, 70); }
+  renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
-const fmt = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
-const fmt2 = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`; };
 
-// ================== النوافذ ==================
-function dlg(html, bind) {
-  const ov = document.createElement("div"); ov.className = "ov"; ov.innerHTML = `<div class="box">${html}</div>`;
-  $("#ovs").innerHTML = ""; $("#ovs").appendChild(ov); bind?.(ov); return ov;
+// ================== البداية والنهاية ==================
+// ================== الشبكة: قناة فورية + احتياط عبر قاعدة البيانات ==================
+const MODE = Q.has("practice") ? "practice" : "net";
+const MYID = Math.random().toString(36).slice(2, 8);
+let sb = null, G = null, startLocal = performance.now();
+let ch = null, chOk = false, lastRx = 0, lastTx = 0, lastPos = 0, posBusy = false, evLog = [], seenEv = new Set();
+const isLive = () => G?.mode === "live";
+async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(error.message || "ERR"); return data; }
+function goBack() { try { sessionStorage.setItem("ht_back", "games"); } catch {} location.href = "./"; }
+// حالة جمل مضغوطة: [k, x, z, h, y, v, prog, lap, flags, finish]
+const packC = (c) => [c.k, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.h * 1000) / 1000, Math.round(c.y * 100) / 100, Math.round(c.v * 10) / 10, Math.round(c.prog), c.lap,
+  (c.spin > 0 ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.shield > 0 ? 4 : 0) | (c.drift ? 8 : 0) | (c.air > 0 ? 16 : 0) | (c.slowDust > 0 ? 32 : 0), c.finish];
+function netEv(type, p) {
+  if (!isLive()) return;
+  const e = { id: `${MYID}:${evLog.length}`, type, p };
+  evLog.push({ e, at: performance.now() });
+  if (chOk) ch.send({ type: "broadcast", event: "ev", payload: e });
 }
-const closeDlg = () => ($("#ovs").innerHTML = "");
-const HELP = `<div class="help">🦶 <b>يسار ثم يمين</b> بالتناوب ليجري الجمل.<br>😤 لا تضغط بسرعة مجنونة: الجمل يغضب ويجلس!<br>🤦 نفس الرجل مرتين = تعثّر.<br>⤴️ <b>اقفز</b> فوق الشجيرات 🌳 وإلا يتدحرج الجمل.<br>🌴 كُل التمر: سرعة إضافية.${!PRACTICE && G?.mode === "live" ? "<br>💦 <b>تفّ</b> على جمل الآخر لتبطئه (3 مرات)." : ""}</div>`;
+function netTick() {
+  if (!isLive()) return;
+  const now = performance.now();
+  if (now - lastTx < 66) return;                          // 15 مرة في الثانية
+  lastTx = now;
+  const st = { t: clock, s: camels.filter((c) => c.local).map(packC) };
+  if (chOk) ch.send({ type: "broadcast", event: "st", payload: st });
+  // احتياط: إذا لم يصلنا شيء من القناة الفورية منذ 1.5 ثانية، نستعمل قاعدة البيانات
+  if ((!chOk || now - lastRx > 1500) && !posBusy && now - lastPos > 200) {
+    lastPos = now; posBusy = true;
+    const ev = evLog.filter((x) => now - x.at < 3000).map((x) => x.e).slice(-6);
+    rpc("race_pos", { gid: G.id, pos: { ...st, ev } }).then((r) => { if (r?.pos && (r.age ?? 9999) < 3000) onState(r.pos, true); (r?.pos?.ev || []).forEach(onEv); }).catch(() => {}).finally(() => (posBusy = false));
+  }
+}
+function onState(st, viaDb) {
+  if (!viaDb) lastRx = performance.now();
+  for (const a of st.s || []) {
+    const c = camels[a[0]]; if (!c || c.local) continue;
+    c.buf.push({ t: st.t, x: a[1], z: a[2], h: a[3], y: a[4], v: a[5], prog: a[6], lap: a[7], f: a[8], fin: a[9] });
+    if (c.buf.length > 30) c.buf.shift();
+    c.seen = true;
+  }
+}
+function onEv(e) {
+  if (!e || seenEv.has(e.id) || e.id.startsWith(MYID + ":")) return;
+  seenEv.add(e.id); lastRx = performance.now();
+  const p = e.p, own = camels[p.o];
+  if (e.type === "sh") {
+    const s = emojiSprite(p.kind === "melon" ? "🍉" : "💦", p.kind === "melon" ? 2.2 : 1.8);
+    const late = Math.max(0, Math.min(0.5, clock - p.t));        // نعوّض زمن الوصول
+    const o = { sid: p.sid, kind: p.kind, s, x: p.x + p.vx * late, z: p.z + p.vz * late, y: p.y, vx: p.vx, vz: p.vz, owner: own, tgt: p.g >= 0 ? camels[p.g] : null, t: late, life: p.kind === "melon" ? 2.6 : 6, i: own?.i ?? 0, remote: true };
+    o.i = nearestFull(o.x, o.z); shots.push(o); if (own && near(own)) p.kind === "melon" ? SND.throw() : SND.spit();
+  } else if (e.type === "tr") {
+    const s = emojiSprite("💩", 2.4); s.position.set(p.x, p.y + 0.9, p.z); traps.push({ sid: p.sid, s, x: p.x, z: p.z, t: 0, owner: own, remote: true });
+  } else if (e.type === "hit") {
+    for (const arr of [shots, traps]) { const i = arr.findIndex((o) => o.sid === p.sid); if (i >= 0) { scene.remove(arr[i].s); arr.splice(i, 1); } }
+  } else if (e.type === "ws") stormFrom(p.o, p.p);
+  else if (e.type === "bx") { const b = boxes[p.b]; if (b) { b.off = 3; b.m.visible = false; } }
+  else if (e.type === "fin") { const c = camels[p.k]; if (c && !c.finish) { c.finish = p.t; if (!finishOrder.includes(c)) finishOrder.push(c); } }
+}
+// الجمل البعيد: نعرضه متأخراً 100ms مع الاستيفاء، ونتوقّع موقعه إذا تأخرت الرسائل
+function netStep(c, dt) {
+  const b = c.buf; if (!b.length) return;
+  const rt = clock - 0.1;
+  let s0 = b[0], s1 = null;
+  for (let i = b.length - 1; i >= 0; i--) if (b[i].t <= rt) { s0 = b[i]; s1 = b[i + 1] || null; break; }
+  let x, z, h, y;
+  if (s1) {
+    const f = Math.max(0, Math.min(1, (rt - s0.t) / Math.max(0.001, s1.t - s0.t)));
+    let dh = s1.h - s0.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
+    x = s0.x + (s1.x - s0.x) * f; z = s0.z + (s1.z - s0.z) * f; h = s0.h + dh * f; y = s0.y + (s1.y - s0.y) * f;
+  } else {
+    const L = b[b.length - 1], ex = Math.min(0.35, Math.max(0, rt - L.t));
+    x = L.x + Math.sin(L.h) * L.v * ex; z = L.z + Math.cos(L.h) * L.v * ex; h = L.h; y = L.y; s0 = L;
+  }
+  const L = b[b.length - 1];
+  c.x += (x - c.x) * Math.min(1, dt * 18); c.z += (z - c.z) * Math.min(1, dt * 18); c.y = y;
+  let dh = h - c.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; c.h += dh * Math.min(1, dt * 18);
+  c.v = L.v; c.prog = L.prog; c.lap = L.lap; c.i = nearest(c.x, c.z, c.i);
+  c.spin = L.f & 1 ? Math.max(c.spin, 0.2) : 0; c.boost = L.f & 2 ? 0.2 : 0; c.shield = L.f & 4 ? 0.2 : 0; c.drift = L.f & 8 ? 1 : 0; c.air = L.f & 16 ? 0.1 : 0; c.slowDust = L.f & 32 ? 0.2 : 0;
+  if (c.spin > 0) c.spinA += dt * 13; else c.spinA = 0;
+  if (L.fin && !c.finish) { c.finish = L.fin; if (!finishOrder.includes(c)) finishOrder.push(c); }
+}
+// تسجيل الشبح: كل 0.1 ثانية [x, z, h, y, flags, prog]
+let ghostRec = [], lastRec = -1;
+function recGhost() {
+  const n = Math.floor(clock * 10); if (n <= lastRec) return; lastRec = n;
+  ghostRec.push([Math.round(me.x * 10), Math.round(me.z * 10), Math.round(me.h * 100), Math.round(me.y * 10), (me.spin > 0 ? 1 : 0) | (me.boost > 0 ? 2 : 0) | (me.air > 0 ? 16 : 0), Math.round(me.prog)]);
+}
+function ghostStep(c, dt) {
+  const R = c.rec; if (!R?.length) return;
+  const f = Math.max(0, clock * 10), a = Math.min(R.length - 1, Math.floor(f)), b2 = Math.min(R.length - 1, a + 1), k = Math.min(1, f - a);
+  const A = R[a], B = R[b2];
+  let dh = (B[2] - A[2]) / 100; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
+  const nx = (A[0] + (B[0] - A[0]) * k) / 10, nz = (A[1] + (B[1] - A[1]) * k) / 10;
+  c.v = Math.hypot(nx - c.x, nz - c.z) / Math.max(dt, 0.001); if (c.v > 60) c.v = 25;
+  c.x = nx; c.z = nz; c.h = A[2] / 100 + dh * k; c.y = (A[3] + (B[3] - A[3]) * k) / 10;
+  c.prog = A[5]; c.i = nearest(c.x, c.z, c.i); c.spin = A[4] & 1 ? 0.2 : 0; c.boost = A[4] & 2 ? 0.2 : 0; c.air = A[4] & 16 ? 0.1 : 0;
+  if (c.spin > 0) c.spinA += dt * 13; else c.spinA = 0;
+  if (c.ghostTime && clock >= c.ghostTime && !c.finish) { c.finish = c.ghostTime; finishOrder.push(c); }
+}
+async function openChannel() {
+  try {
+    ch = sb.channel(`race-${G.id}`, { config: { broadcast: { self: false, ack: false } } });
+    ch.on("broadcast", { event: "st" }, ({ payload }) => onState(payload));
+    ch.on("broadcast", { event: "ev" }, ({ payload }) => onEv(payload));
+    ch.subscribe((status) => { chOk = status === "SUBSCRIBED"; });
+  } catch { chOk = false; }
+}
+// مزامنة الساعة: نقيس زمن الذهاب والإياب ونأخذ أفضل قياس
+async function syncStart() {
+  let best = null;
+  for (let i = 0; i < 3; i++) {
+    const t1 = performance.now(); const v = await rpc("race_get", { gid: G.id }); const t2 = performance.now();
+    if (v.start_in == null) return v;
+    const rtt = t2 - t1; if (!best || rtt < best.rtt) best = { rtt, at: t2 - rtt / 2 + v.start_in, v };
+  }
+  startLocal = best.at; return best.v;
+}
 
-function tomorrow() {
-  dlg(`<h2>🌙 كفاية اليوم!</h2><div class="big">🐪💤</div><p>تسابقتما ${G?.limit ?? 5} مرات اليوم. الجِمال تعبت… أكملا غداً ❤️</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
-}
-function errBox(msg) {
-  dlg(`<h2>😕</h2><p>${msg}</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
-}
-
-// ================== بداية السباق ==================
-function setup(seed) {
-  C = course(seed); window.__bushes = C.bushes;
-  Object.assign(me, newCamel());
-  ghostRec = []; lastRec = 0; finishMs = 0; spits = 3; spitCd = 0; spitSent = 0; spitSeen = 0; wasAhead = null;
-  $("#nSpit").textContent = spits; $("#bSpit").disabled = false;
-  $("#bSpit").hidden = !(G && G.mode === "live");
-  $("#pO").hidden = !other;
-  updNext();
-}
-function countdown(ms, then) {
-  phase = "count"; closeDlg();
-  $("#hud").hidden = false; $("#pad").hidden = false;
-  const end = performance.now() + ms;
-  let shown = null;
+// ================== الواجهات ==================
+function dlg(html, bind) { const ov = document.createElement("div"); ov.className = "ov"; ov.innerHTML = `<div class="box">${html}</div>`; $("#ovs").innerHTML = ""; $("#ovs").appendChild(ov); bind?.(ov); return ov; }
+const close = () => ($("#ovs").innerHTML = "");
+const HELP = `<div class="help">◀ ▶ <b>المس يسار أو يمين الشاشة</b> للتوجيه (أو أمِل الهاتف).<br>
+  🎁 مُرّ فوق <b>الصناديق</b> ثم اضغط الزر في الأسفل:<br>
+  🌴 تمر = سرعة · 🍉 بطيخة ترميها أمامك · 💦 بصقة تلاحق من أمامك<br>
+  💩 روث تتركه خلفك · 🌪️ عاصفة على كل من أمامك · ⛺ مظلة تحميك<br>
+  💨 في المنعطف وجّه بقوة حتى تظهر <b>الشرارات البرتقالية</b> ثم اترك = توربو!</div>`;
+const tiltRow = () => `<label class="tog"><span>📱 التوجيه بإمالة الهاتف</span><input type="checkbox" id="tl" ${tilt ? "checked" : ""}></label>`;
+const bindTilt = (ov) => { const t = ov.querySelector("#tl"); if (t) t.onchange = async (e) => { tilt = e.target.checked && (await askTilt()); e.target.checked = tilt; try { localStorage.setItem("ck_tilt", tilt ? "1" : "0"); } catch {} }; };
+function errBox(msg) { dlg(`<h2>😕</h2><p>${msg}</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack)); }
+function tomorrow() { dlg(`<h2>🌙 كفاية اليوم!</h2><div style="font-size:70px">🐪💤</div><p>تسابقتما 5 مرات اليوم. الجِمال تعبت… أكملا غداً ❤️</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack)); }
+const pcol = (g) => (g === "f" ? 0xe91e63 : 0x1e88e5);
+function countdown(ms) {
+  close(); $("#hud").hidden = false; phase = "count";
+  const end = performance.now() + ms; let shown = null;
   const tick = () => {
-    const left = end - performance.now();
-    const n = Math.ceil(left / 1000);
-    if (left <= 0) { $("#cd").innerHTML = `<span>🏁</span>`; SND.beep(true); setTimeout(() => ($("#cd").innerHTML = ""), 800); then(); return; }
-    if (n !== shown && n <= 3) { shown = n; $("#cd").innerHTML = `<span>${n}</span>`; SND.beep(false); }
-    setTimeout(tick, 30);
+    const left = end - performance.now(), n = Math.ceil(left / 1000);
+    if (left <= 0) { $("#big").innerHTML = `<span>GO!</span>`; SND.beep(true); setTimeout(() => ($("#big").innerHTML = ""), 900); startLocal = end; phase = "race"; setTimeout(SND.blaa, 300); return; }
+    if (n !== shown && n <= 3) { shown = n; $("#big").innerHTML = `<span>${n}</span>`; SND.beep(false); }
+    setTimeout(tick, 20);
   };
   tick();
 }
-function go() {
-  phase = "run"; t0 = performance.now(); me.idle = t0; say("start", true);
-  if (G?.mode === "live") startPos();
+// ---- التدريب ----
+function practice() {
+  buildCamels([{ name: "أنت", color: 0x1e88e5, kind: "me", local: true }, { name: "عبدو", color: 0x43a047, kind: "bot", local: true, skill: 0.93 },
+    { name: "سيدي", color: 0xfb8c00, kind: "bot", local: true, skill: 0.97 }, { name: "مريم", color: 0x8e24aa, kind: "bot", local: true, skill: 1 }]);
+  dlg(`<h1>🐪 كارت الجِمال</h1><p>🏋️ تدريب بلا نقاط · ضد 3 جِمال من الحاسوب · ${LAPS} لفّات</p>${HELP}${tiltRow()}
+    <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
+      bindTilt(ov); ov.querySelector("#go").onclick = () => { ac(); countdown(3000); }; ov.querySelector("#bk").onclick = goBack;
+    });
 }
-
-// ================== المباشر: تبادل المواقع ==================
-let posBusy = false;
-function pushPos(force) {
-  if (!G || G.mode !== "live" || (posBusy && !force)) return;
-  posBusy = true;
-  const p = { d: Math.round(me.d * 10), v: Math.round(me.v * 10), s: me.state, sp: spitSent, f: phase === "finish" ? Math.round(finishMs) : null };
-  rpc("race_pos", { gid: G.id, pos: p }).then((r) => {
-    if (r.pos) {
-      liveOther = { d: r.pos.d / 10, v: r.pos.v / 10, s: r.pos.s, at: performance.now() - Math.min(r.age ?? 0, 1000), f: r.pos.f };
-      if (r.pos.sp > spitSeen) {            // بُصق عليّ!
-        spitSeen = r.pos.sp;
-        if (phase === "run") { me.slow = now + 1600; me.spatAt = now + 1600; me.v = Math.min(me.v, SLOWV); $("#splat").classList.add("on"); setTimeout(() => $("#splat").classList.remove("on"), 1500); SND.spit(); vib(60); say("spat", true); }
-      }
-    }
-    if (phase === "finish" && r.status === "done" && !shownResult) rpc("race_get", { gid: G.id }).then((v) => { G = v; showResult(); }).catch(() => {});
-  }).catch(() => {}).finally(() => (posBusy = false));
+// ---- السباق عبر الخادم ----
+async function enter(v) {
+  G = v;
+  const myName = "@" + (G.me?.name || "أنا"), oName = G.other?.name || "?";
+  const myC = pcol(G.me?.gender), oC = pcol(G.other?.gender) === myC ? 0x8e24aa : pcol(G.other?.gender);
+  if (G.status === "done") return showResult();
+  if (G.status === "cancel") return errBox("انتهى هذا السباق.");
+  if (G.my_time != null) {
+    if (G.mode === "ghost") return dlg(`<h2>👻 تحدّيك أُرسل</h2><p>وقتك <b dir="ltr">${fmt2(G.my_time / 1000)}</b> · ننتظر <b dir="ltr">@${oName}</b></p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+    return waitLive();
+  }
+  const bots = [{ name: "عبدو", color: 0x43a047, kind: "bot", skill: 0.95 }, { name: "سيدي", color: 0xfb8c00, kind: "bot", skill: 0.98 }];
+  if (G.mode === "ghost") {
+    const hasG = Array.isArray(G.other_ghost) && G.other_ghost.length > 5 && Array.isArray(G.other_ghost[0]);
+    const defs = [{ name: myName, color: myC, kind: "me", local: true }];
+    if (hasG) defs.push({ name: "👻 @" + oName, color: oC, kind: "ghost", local: false });
+    defs.push(...bots.map((b) => ({ ...b, local: true })));
+    buildCamels(defs);
+    const gc = camels.find((c) => c.kind === "ghost"); if (gc) { gc.rec = G.other_ghost; gc.ghostTime = G.other_time / 1000; }
+    return dlg(`<h1>${hasG ? "👻 تحدّي الشبح" : "🐪 سباق الشبح"}</h1>
+      <p>${hasG ? `اهزم وقت <b dir="ltr">@${oName}</b>: <b dir="ltr" style="font-size:22px">${fmt2(G.other_time / 1000)}</b>` : `سابق الآن، ثم يسابق <b dir="ltr">@${oName}</b> شبحك ويحاول هزيمة وقتك 👻`}</p>
+      ${HELP}${tiltRow()}<p style="font-size:13px">الفائز +10 · اليوم ${G.today}/${G.limit}</p>
+      <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
+        bindTilt(ov); ov.querySelector("#go").onclick = () => { ac(); countdown(3000); }; ov.querySelector("#bk").onclick = goBack;
+      });
+  }
+  // مباشر: صاحب الدعوة = 0، الضيف = 1، الحاسوب يحاكيه صاحب الدعوة
+  const host = G.host_me;
+  const hn = host ? myName : "@" + oName, gn = host ? "@" + oName : myName;
+  buildCamels([
+    { name: hn, color: host ? myC : oC, kind: host ? "me" : "remote", local: host },
+    { name: gn, color: host ? oC : myC, kind: host ? "remote" : "me", local: !host },
+    ...bots.map((b) => ({ ...b, local: host })),
+  ]);
+  openChannel();
+  if (G.status === "lobby" && !host) { try { G = await rpc("race_join", { gid: G.id }); } catch {} }
+  if (G.status === "lobby") return lobby(oName);
+  return go();
 }
-function startPos() { clearInterval(posT); posT = setInterval(() => pushPos(false), 220); }
-
-// ================== النهاية ==================
-let submitted = false;
-async function finish(ms) {
-  phase = "finish"; finishMs = ms; me.d = Math.max(me.d, L);
-  ghostRec.push(L * 10 * 4);
-  SND.blaa(); vib(200);
-  $("#pad").hidden = true;
-  if (PRACTICE) return practiceDone();
+async function go() {
+  try { G = await syncStart(); } catch {}
+  const ms = startLocal - performance.now();
+  if (ms < -3000) { phase = "race"; $("#hud").hidden = false; close(); return; }      // دخلنا متأخرين
+  countdown(Math.max(0, ms));
+}
+let lobbyT = null;
+function lobby(oName) {
+  phase = "lobby";
+  dlg(`<h1>🔴 سباق مباشر</h1><div style="font-size:64px;animation:pop 1.6s infinite">🐪</div>
+    <p>أرسلنا الدعوة إلى <b dir="ltr">@${oName}</b>. عندما تدخل يبدأ السباق بعد 5 ثوانٍ ⏳</p>${HELP}${tiltRow()}
+    <button class="btn" id="tg">👻 لا أريد الانتظار: سابق الآن ضد الشبح</button><button class="btn alt" id="cc">إلغاء</button>`, (ov) => {
+      bindTilt(ov);
+      ov.querySelector("#tg").onclick = async () => { clearInterval(lobbyT); ac(); try { const v = await rpc("race_toghost", { gid: G.id }); camels.forEach((c) => scene.remove(c.m.G)); await enter(v); } catch { errBox("📡 خطأ في الاتصال"); } };
+      ov.querySelector("#cc").onclick = async () => { clearInterval(lobbyT); try { await rpc("race_cancel", { gid: G.id }); } catch {} goBack(); };
+      ov.addEventListener("pointerdown", () => ac(), { once: true });
+    });
+  clearInterval(lobbyT);
+  lobbyT = setInterval(async () => {
+    if (document.hidden) return;
+    try { const v = await rpc("race_get", { gid: G.id }); if (v.status !== "lobby") { clearInterval(lobbyT); G = v; if (v.status === "run") go(); else enter(v); } } catch {}
+  }, 1000);
+}
+// ---- النهاية ----
+let submitted = false, shownResult = false;
+function table() {
+  const rest = camels.filter((c) => !finishOrder.includes(c)).sort((a, b) => b.prog - a.prog);
+  return `<table>${[...finishOrder, ...rest].map((c, i) => `<tr class="${c.human ? "me" : ""}"><td>${["🥇", "🥈", "🥉", "4️⃣"][i]}</td><td dir="auto">${c.name}</td><td class="t">${c.finish ? fmt2(c.finish) : "…"}</td></tr>`).join("")}</table>`;
+}
+async function onFinish() {
+  const pl = finishOrder.indexOf(me) + 1;
+  phase = "done";
+  $("#big").innerHTML = `<span>${pl === 1 ? "🏆" : "🏁"}</span>`;
+  pl === 1 ? SND.win() : SND.lose();
+  if (MODE === "practice") return setTimeout(() => dlg(`<h2>${["🏆 فزت!", "🥈 الثاني!", "🥉 الثالث", "😅 الأخير…"][pl - 1]}</h2><p>تدريب بلا نقاط</p>${table()}
+    <button class="btn" id="again">🔁 مرة أخرى</button><button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => { ov.querySelector("#again").onclick = () => location.reload(); ov.querySelector("#bk").onclick = goBack; }), 1800);
   if (submitted) return; submitted = true;
+  const ms = Math.round(me.finish * 1000);
   let tries = 0;
   while (true) {
-    try { G = { ...G, ...(await rpc("race_submit", { gid: G.id, time_ms: Math.round(ms), ghost: ghostRec })) }; break; }
+    try { G = { ...G, ...(await rpc("race_submit", { gid: G.id, time_ms: ms, ghost: ghostRec })) }; break; }
     catch (e) {
       if (/ALREADY|NOT_RUNNING/.test(e.message)) { try { G = await rpc("race_get", { gid: G.id }); } catch {} break; }
-      if (/BAD_TIME/.test(e.message)) { errBox("الوقت غير صالح ⏱️"); return; }
-      if (++tries > 5) { errBox("📡 لا يوجد اتصال. حاول مرة أخرى."); return; }
+      if (/BAD_TIME/.test(e.message)) return errBox("الوقت غير صالح ⏱️");
+      if (++tries > 6) return errBox("📡 لا يوجد اتصال. حاول مرة أخرى.");
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
-  if (G.status === "done") return showResult();
-  if (G.mode === "ghost") {
-    dlg(`<h2>🏁 وصلت!</h2><div class="big">⏱️</div><p style="font-size:30px;direction:ltr;color:#4a250b"><b>${fmt2(ms)}</b></p>
-      <p>أُرسل تحدّيك إلى <b dir="ltr">@${names.other}</b>. عندما [تسابق|يسابق] شبحك تظهر النتيجة 👻</p>
-      <button class="btn" id="bk">← H❤️‍🔥T</button>`.replace("[تسابق|يسابق]", G.other?.gender === "m" ? "يسابق" : "تسابق"), (ov) => (ov.querySelector("#bk").onclick = goBack));
-    return;
-  }
-  // مباشر: ننتظر الآخر
-  dlg(`<h2>🏁 وصلت!</h2><p style="font-size:28px;direction:ltr;color:#4a250b"><b>${fmt2(ms)}</b></p><p>⏳ ننتظر <b dir="ltr">@${names.other}</b>…</p>`);
-  startPos();
-  const wait = setInterval(async () => {
-    try { const v = await rpc("race_get", { gid: G.id }); if (v.status === "done") { clearInterval(wait); G = v; showResult(); } } catch {}
-  }, 2000);
+  setTimeout(() => {
+    if (G.status === "done") return showResult();
+    if (G.mode === "ghost") return dlg(`<h2>🏁 وصلت!</h2><p style="font-size:30px;direction:ltr;color:#4a250b"><b>${fmt2(me.finish)}</b></p>${table()}
+      <p>أُرسل تحدّيك إلى <b dir="ltr">@${G.other?.name}</b>: عندما يسابق شبحك تظهر النتيجة 👻</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+    waitLive();
+  }, 1800);
 }
-let shownResult = false;
+function waitLive() {
+  dlg(`<h2>🏁 وصلت!</h2>${me?.finish ? `<p style="font-size:26px;direction:ltr;color:#4a250b"><b>${fmt2(me.finish)}</b></p>` : ""}<p>⏳ ننتظر <b dir="ltr">@${G.other?.name}</b>…</p><div id="tb">${me ? table() : ""}</div>
+    <button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
+  const iv = setInterval(async () => {
+    const tb = document.querySelector("#tb"); if (tb && me) tb.innerHTML = table();
+    try { const v = await rpc("race_get", { gid: G.id }); if (v.status === "done" || v.status === "cancel") { clearInterval(iv); G = v; showResult(); } } catch {}
+  }, 1500);
+}
 function showResult() {
   if (shownResult) return; shownResult = true;
-  clearInterval(posT);
-  const win = G.winner_me, tie = win === null || win === undefined;
-  if (win) SND.win(); else SND.lose();
-  const mine = G.my_time ?? finishMs, theirs = G.other_time;
+  const win = G.winner_me, tie = win == null;
+  if (win) SND.win(); else if (!tie) SND.lose();
   const left = (G.limit ?? 5) - (G.today ?? 0);
   dlg(`<h2>${tie ? "🤝 تعادل!" : win ? "🏆 فزت!" : "😅 خسرت!"}</h2>
-    <div class="big">${tie ? "🐪🤝🐫" : win ? "🐪🥇" : "🐪💨"}</div>
-    ${win ? `<p style="font-size:24px;color:#2e7d32"><b>+10</b> نقاط 🎉</p>` : tie ? "" : `<p>${pick(["الجمل يطلب الثأر 😤", "الجمل يقول: الشمس كانت في عيوني 😎", "المرة القادمة لك! 💪", "كُل تمراً أكثر 🌴"])}</p>`}
-    <div class="res"><div class="${win ? "win" : ""}"><span>أنا</span><b>${theirs == null && mine == null ? "—" : fmt2(mine)}</b></div>
-      <div class="${!tie && !win ? "win" : ""}"><span dir="ltr">@${names.other}</span><b>${theirs == null ? "DNF" : fmt2(theirs)}</b></div></div>
+    ${win ? `<p style="font-size:24px;color:#2e7d32"><b>+10</b> نقاط 🎉</p>` : tie ? "" : `<p>${pick(["الجمل يطلب الثأر 😤", "كُل تمراً أكثر 🌴", "المرة القادمة لك! 💪"])}</p>`}
+    <table><tr class="me"><td>أنا</td><td class="t">${G.my_time != null ? fmt2(G.my_time / 1000) : "DNF"}</td></tr><tr><td dir="ltr">@${G.other?.name}</td><td class="t">${G.other_time != null ? fmt2(G.other_time / 1000) : "DNF"}</td></tr></table>
     <p style="font-size:13px">اليوم: ${G.today ?? 0}/${G.limit ?? 5}</p>
-    ${left > 0 ? `<div class="row"><button class="btn blue" id="nl">🔴 مباشر</button><button class="btn" id="ng">👻 شبح</button></div>` : `<p>🌙 انتهت سباقات اليوم</p>`}
+    ${left > 0 ? `<div class="row" style="display:flex;gap:10px"><button class="btn" id="nl" style="flex:1">🔴 مباشر</button><button class="btn" id="ng" style="flex:1">👻 شبح</button></div>` : `<p>🌙 انتهت سباقات اليوم</p>`}
     <button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => {
       ov.querySelector("#bk").onclick = goBack;
       ov.querySelector("#nl")?.addEventListener("click", () => (location.href = "race.html?new=live"));
       ov.querySelector("#ng")?.addEventListener("click", () => (location.href = "race.html?new=ghost"));
     });
 }
-
-// ================== التدريب (بلا نقاط) ==================
-function practiceDone() {
-  let best = null; try { best = JSON.parse(localStorage.getItem("cr_best") || "null"); } catch {}
-  const better = !best || finishMs < best.t;
-  if (better) try { localStorage.setItem("cr_best", JSON.stringify({ t: Math.round(finishMs), g: ghostRec, seed: 7 })); } catch {}
-  better ? SND.win() : SND.lose();
-  dlg(`<h2>${better ? "🎉 رقم قياسي!" : "🏁 وصلت!"}</h2><p style="font-size:30px;direction:ltr;color:#4a250b"><b>${fmt2(finishMs)}</b></p>
-    ${best && !better ? `<p>أفضل وقت لك: <b dir="ltr">${fmt2(best.t)}</b></p>` : ""}
-    <p style="font-size:13px">تدريب بلا نقاط · ستسابق شبح أفضل وقت لك 👻</p>
-    <button class="btn" id="again">🔁 مرة أخرى</button><button class="btn alt" id="bk">← H❤️‍🔥T</button>`, (ov) => {
-      ov.querySelector("#bk").onclick = goBack;
-      ov.querySelector("#again").onclick = () => location.reload();
+$("#bMenu").onclick = () => {
+  dlg(`<h2>☰</h2>
+    <label class="tog"><span>🔊 الصوت</span><input type="checkbox" id="snd" ${sound ? "checked" : ""}></label>
+    <label class="tog"><span>📱 إمالة الهاتف</span><input type="checkbox" id="tl" ${tilt ? "checked" : ""}></label>
+    <button class="btn" id="cont">▶ متابعة</button><button class="btn alt" id="rs">← الخروج من السباق</button>`, (ov) => {
+      ov.querySelector("#snd").onchange = (e) => { sound = e.target.checked; try { localStorage.setItem("ck_snd", sound ? "1" : "0"); } catch {} };
+      ov.querySelector("#tl").onchange = async (e) => { tilt = e.target.checked && (await askTilt()); e.target.checked = tilt; try { localStorage.setItem("ck_tilt", tilt ? "1" : "0"); } catch {} };
+      ov.querySelector("#cont").onclick = close; ov.querySelector("#rs").onclick = goBack;
     });
-}
-function startPractice() {
-  let best = null; try { best = JSON.parse(localStorage.getItem("cr_best") || "null"); } catch {}
-  names = { me: "أنا", other: "أفضل وقت" }; otherLabel = "👻 أفضل وقت";
-  other = best ? { ...newCamel(), ghost: best.g } : null;
-  setup(7);
-  dlg(`<h2>🐪 تدريب</h2><p>بلا نقاط${best ? ` · ستسابق شبح أفضل وقت لك <b dir="ltr">${fmt2(best.t)}</b>` : ""}</p>${HELP}
-    <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
-      ov.querySelector("#go").onclick = () => { ac(); countdown(3000, go); };
-      ov.querySelector("#bk").onclick = goBack;
-    });
-}
+};
 
-// ================== الدخول ==================
-function applyNames() {
-  names = { me: "@" + (G.me?.name || "أنا"), other: G.other?.name || "?" };
-  colors = { me: G.me?.gender === "f" ? "#e91e63" : "#1e88e5", other: G.other?.gender === "f" ? "#e91e63" : "#1e88e5" };
-  if (colors.me === colors.other) colors.other = "#8e24aa";
-  otherLabel = "@" + names.other;
-  $("#pM").textContent = "🐪"; $("#pO").textContent = "🐫";
-}
-async function enter(v) {
-  G = v; applyNames();
-  if (G.status === "done" || G.status === "cancel") {
-    if (G.status === "done") return showResult();
-    return errBox("انتهى هذا السباق.");
-  }
-  const otherName = `<b dir="ltr">@${names.other}</b>`;
-  if (G.my_time != null) {                        // سابقت بالفعل
-    if (G.mode === "ghost") return dlg(`<h2>👻 تحدّيك أُرسل</h2><p>وقتك <b dir="ltr">${fmt2(G.my_time)}</b> · ننتظر أن [يسابق|تسابق] ${otherName} شبحك</p><button class="btn" id="bk">← H❤️‍🔥T</button>`.replace("[يسابق|تسابق]", G.other?.gender === "f" ? "تسابق" : "يسابق"), (ov) => (ov.querySelector("#bk").onclick = goBack));
-    return dlg(`<h2>⏳</h2><p>ننتظر ${otherName}…</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack));
-  }
-  if (G.mode === "ghost") {
-    other = G.other_ghost ? { ...newCamel(), ghost: G.other_ghost } : null;
-    otherLabel = "👻 @" + names.other;
-    setup(G.seed);
-    return dlg(`<h2>${other ? "👻 تحدّي الشبح" : "🐪 سباق ضد الشبح"}</h2>
-      <p>${other ? `اهزم وقت ${otherName}: <b dir="ltr" style="font-size:22px">${fmt2(G.other_time)}</b>` : `سابق الآن، ثم [يسابق|تسابق] ${otherName} شبحك ويحاول هزيمة وقتك 👻`.replace("[يسابق|تسابق]", G.other?.gender === "f" ? "تسابق" : "يسابق")}</p>
-      ${HELP}<p style="font-size:13px">الفائز +10 · اليوم ${G.today}/${G.limit}</p>
-      <button class="btn" id="go">🏁 ابدأ</button><button class="btn alt" id="bk">← رجوع</button>`, (ov) => {
-        ov.querySelector("#go").onclick = () => { ac(); countdown(3000, go); };
-        ov.querySelector("#bk").onclick = goBack;
-      });
-  }
-  // مباشر
-  other = { ...newCamel() };
-  setup(G.seed);
-  if (G.status === "lobby" && !G.host_me) { try { G = await rpc("race_join", { gid: G.id }); applyNames(); } catch {} }
-  if (G.status === "lobby") return lobby();
-  if (G.status === "run" && G.start_in != null) {
-    if (G.start_in < -2000) {                    // السباق بدأ منذ مدة: ندخل متأخرين
-      t0 = performance.now() + G.start_in; phase = "run"; $("#hud").hidden = false; $("#pad").hidden = false; startPos(); return;
-    }
-    return countdown(Math.max(0, G.start_in), go);
-  }
-}
-let lobbyT = null;
-function lobby() {
-  phase = "lobby";
-  const otherName = `<b dir="ltr">@${names.other}</b>`;
-  const t1 = Date.now();
-  dlg(`<h2>🔴 سباق مباشر</h2><div class="big" style="animation:pop 1.6s infinite">🐪</div>
-    <p>أرسلنا الدعوة إلى ${otherName}. عندما [يدخل|تدخل] يبدأ السباق بعد 5 ثوانٍ ⏳</p>${HELP}
-    <button class="btn" id="tg">👻 لا أريد الانتظار: سابق الآن ضد الشبح</button>
-    <button class="btn alt" id="cc">إلغاء</button>`.replace("[يدخل|تدخل]", G.other?.gender === "f" ? "تدخل" : "يدخل"), (ov) => {
-      ov.querySelector("#tg").onclick = async () => { clearInterval(lobbyT); try { await enter(await rpc("race_toghost", { gid: G.id })); } catch { errBox("📡 خطأ في الاتصال"); } };
-      ov.querySelector("#cc").onclick = async () => { clearInterval(lobbyT); try { await rpc("race_cancel", { gid: G.id }); } catch {} goBack(); };
-    });
-  clearInterval(lobbyT);
-  lobbyT = setInterval(async () => {
-    if (document.hidden) return;
-    try {
-      const v = await rpc("race_get", { gid: G.id });
-      if (v.status !== "lobby") { clearInterval(lobbyT); G = v; applyNames(); if (v.status === "run" && v.start_in != null) countdown(Math.max(0, v.start_in), go); else enter(v); }
-    } catch {}
-  }, 1000);
-}
-
-async function boot() {
-  resize(); bindPad(); requestAnimationFrame(frame);
-  $("#bBack").onclick = () => { if (phase === "run" && !confirm("الخروج من السباق؟")) return; goBack(); };
-  $("#bSnd").textContent = sound ? "🔊" : "🔇";
-  $("#bSnd").onclick = () => { sound = !sound; try { localStorage.setItem("cr_snd", sound ? "1" : "0"); } catch {} $("#bSnd").textContent = sound ? "🔊" : "🔇"; };
-  if (PRACTICE) return startPractice();
-  const { data } = await sb.auth.getSession();
-  if (!data?.session) { location.href = "./"; return; }
+bindControls();
+$("#load").remove();
+requestAnimationFrame(frame);
+window.GAME = { get camels() { return camels; }, get me() { return me; }, get phase() { return phase; }, get clock() { return clock; }, useItem, P, N, get chOk() { return chOk; }, get G() { return G; }, get ev() { return [evLog.length, seenEv.size]; }, get lastRx() { return lastRx; } };
+(async () => {
+  if (MODE === "practice") return practice();
   try {
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    const { SUPABASE_URL, SUPABASE_ANON_KEY } = await import("./config.js");
+    sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data } = await sb.auth.getSession();
+    if (!data?.session) { location.href = "./"; return; }
     let v;
     if (Q.get("gid")) v = await rpc("race_get", { gid: +Q.get("gid") });
     else v = await rpc("race_new", { mode: Q.get("new") === "live" ? "live" : "ghost" });
     await enter(v);
   } catch (e) {
-    if (/DAILY_LIMIT/.test(e.message)) { G = { limit: 5 }; return tomorrow(); }
+    if (/DAILY_LIMIT/.test(e.message)) return tomorrow();
     errBox(/NOT_PAIRED/.test(e.message) ? "لا يوجد شريك بعد" : "📡 خطأ في الاتصال");
   }
-}
-window.RACE = { tap, jump, spit, get me() { return me; }, get other() { return other; }, get phase() { return phase; }, get G() { return G; } };
-boot();
+})();
 </script>
 </body>
 </html>
