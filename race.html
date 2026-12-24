@@ -26,6 +26,11 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
 .item{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:96px;height:96px;border-radius:30px;
   background:radial-gradient(circle at 50% 35%,#fff7e0,#f1c27d);box-shadow:0 7px 0 #b97a3a,0 12px 24px rgba(0,0,0,.3);display:grid;place-items:center;font-size:54px;pointer-events:auto;border:4px solid #fff}
 .item.empty{opacity:.35;font-size:30px}
+.melee{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 128px);transform:translateX(-50%) scale(0);width:84px;height:84px;border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,#ff8a80,#e53935);box-shadow:0 6px 0 #8e0000,0 10px 20px rgba(0,0,0,.3);border:4px solid #fff;font-size:42px;display:grid;place-items:center;pointer-events:auto;transition:transform .15s}
+.melee.on{transform:translateX(-50%) scale(1);animation:pulse .6s infinite alternate}
+.melee small{position:absolute;bottom:-22px;font-size:13px;white-space:nowrap;text-shadow:0 2px 0 #000}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.1)}}
 .item.roll{animation:wig .12s infinite}
 @keyframes wig{50%{transform:translateX(-50%) rotate(8deg) scale(1.05)}}
 .steer{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);width:96px;height:96px;border-radius:50%;background:rgba(40,20,5,.35);display:grid;place-items:center;font-size:40px;opacity:.9;transition:transform .08s,background .08s}
@@ -74,6 +79,7 @@ td.t{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
   <div class="steer l" id="sL">◀</div>
   <div class="steer r" id="sR">▶</div>
   <button class="item empty" id="item">🎁</button>
+  <button class="melee" id="melee">💥<small>دفشة</small></button>
 </div>
 <div id="ovs"></div>
 
@@ -194,6 +200,24 @@ for (let i = 0; i < N; i++) {
   x.fillStyle = "#e53935"; x.fillRect(60, 0, 4, 64); x.fillStyle = "#fff"; x.fillRect(60, 64, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })));
+}
+// سياج على الجانبين: لا يمكن الخروج من المضمار
+{
+  const c = document.createElement("canvas"); c.width = 64; c.height = 16; const x = c.getContext("2d");
+  for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? "#ffffff" : "#e53935"; x.fillRect(i * 16, 0, 16, 16); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+  for (const side of [1, -1]) {
+    const pos = [], uv = [], idx = []; let u = 0;
+    for (let i = 0; i <= N; i++) {
+      const k = i % N, p = P[k], n = NL[k], o = side * (W / 2 + 0.35);
+      pos.push(p.x + n.x * o, p.y, p.z + n.z * o, p.x + n.x * o, p.y + 0.9, p.z + n.z * o);
+      uv.push(u, 0, u, 1); u += SEG / 4;
+      if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, mat));
+  }
 }
 // أقرب نقطة على الطريق (بحث محلي)
 function nearest(x, z, hint) {
@@ -327,7 +351,7 @@ function makeCamel(color) {
 }
 
 // ================== الجِمال ==================
-const MAXV = 30, ACC = 16;
+const MAXV = 30, ACC = 34;
 let camels = [], me = null;
 // defs: [{ name, color, kind: "me"|"remote"|"bot"|"ghost", local, skill }]
 function buildCamels(defs) {
@@ -339,7 +363,7 @@ function buildCamels(defs) {
     const x = P[i0].x + NL[i0].x * lane, z = P[i0].z + NL[i0].z * lane;
     return { ...p, human: p.kind === "me", k, m, x, z, y: P[i0].y, vy: 0, air: 0, h: Math.atan2(T[i0].x, T[i0].z), v: 0, steer: 0, i: i0, lap: 0, half: false,
       prog: -row, item: null, roll: 0, boost: 0, spin: 0, spinA: 0, shield: 0, slowDust: 0, driftT: 0, drift: 0, miniT: 0, finish: null,
-      line: (k - 1.5) * 2.2, lineT: 0, useT: 3 + Math.random() * 3, phase: Math.random() * 6, lastHit: 0, wob: 0, buf: [] };
+      line: lane, tlat: lane, inp: 0, lineT: 0, useT: 3 + Math.random() * 3, phase: Math.random() * 6, lastHit: 0, wob: 0, buf: [] };
   });
   me = camels.find((c) => c.kind === "me");
   for (const c of camels) { c.i = nearestFull(c.x, c.z); c.prevI = c.i; c.y = P[c.i].y; }
@@ -450,6 +474,9 @@ function bindControls() {
   zone($("#sR"), (v) => { keyR = v; $("#sR").classList.toggle("on", v); });
   $("#item").addEventListener("touchstart", (e) => { e.preventDefault(); e.stopPropagation(); useItem(me); }, { passive: false });
   $("#item").addEventListener("click", () => useItem(me));
+  $("#melee").addEventListener("touchstart", (e) => { e.preventDefault(); e.stopPropagation(); melee(me); updMeleeBtn(); }, { passive: false });
+  $("#melee").addEventListener("click", () => { melee(me); updMeleeBtn(); });
+  addEventListener("keydown", (e) => { if (e.key === "m" || e.key === "Enter") { melee(me); updMeleeBtn(); } });
   addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "a") keyL = true; if (e.key === "ArrowRight" || e.key === "d") keyR = true; if (e.key === " " || e.key === "ArrowUp") useItem(me); });
   addEventListener("keyup", (e) => { if (e.key === "ArrowLeft" || e.key === "a") keyL = false; if (e.key === "ArrowRight" || e.key === "d") keyR = false; });
   addEventListener("deviceorientation", (e) => {
@@ -465,21 +492,28 @@ async function askTilt() {
 
 // ================== الفيزياء ==================
 let phase = "menu", t0 = 0, clock = 0, finishOrder = [];
+// التوجيه السهل: الجمل يتبع المنعطفات وحده، وأنت تختار فقط مكانه يميناً أو يساراً على الطريق
+const EDGE = W / 2 - 1.2;
 function steerInput(c, dt) {
+  let tl;
   if (c.human && !AUTO && !window.__bot) {
     let u = (keyR ? 1 : 0) - (keyL ? 1 : 0);
-    if (tilt && !keyL && !keyR) u = Math.abs(tiltG) < 0.08 ? 0 : tiltG;
-    return u;
+    if (tilt && !keyL && !keyR) u = Math.abs(tiltG) < 0.12 ? 0 : tiltG;
+    c.inp = u;
+    return u;                                   // توجيه يدوي: أنت تأخذ المنعطفات
+  } else {
+    // الحاسوب: يغيّر خطه أحياناً، ويتجه نحو الصناديق إذا لم يكن عنده سلاح
+    c.lineT -= dt; if (c.lineT <= 0) { c.lineT = 2 + Math.random() * 3; c.line = (Math.random() * 2 - 1) * (W / 2 - 2.5); }
+    const la0 = Math.round((10 + c.v * 0.55) / SEG);
+    tl = c.line;
+    if (!c.item) for (const b of boxes) { if (b.off > 0) continue; const d = (b.i - c.i + N) % N; if (d > 4 && d < la0 + 25) { tl = b.lat * 0.9; break; } }
+    c.tlat += Math.max(-10 * dt, Math.min(10 * dt, tl - c.tlat)); tl = c.tlat;
   }
-  // الحاسوب: يتبع خطاً أمامه
-  c.lineT -= dt; if (c.lineT <= 0) { c.lineT = 2 + Math.random() * 3; c.line = (Math.random() * 2 - 1) * (W / 2 - 2.5); }
-  // يتجه نحو أقرب صندوق إذا لم يكن عنده سلاح
-  let la = Math.round((10 + c.v * 0.55) / SEG), tl = c.line;
-  if (!c.item) for (const b of boxes) { if (b.off > 0) continue; const d = (b.i - c.i + N) % N; if (d > 4 && d < la + 25) { tl = b.lat * 0.9; break; } }
+  const la = Math.round((9 + c.v * 0.45) / SEG);
   const j = (c.i + la) % N, tx = P[j].x + NL[j].x * tl, tz = P[j].z + NL[j].z * tl;
   let a = Math.atan2(tx - c.x, tz - c.z) - c.h; while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
-  let u = Math.max(-1, Math.min(1, -a * 2.6));
-  if (c.slowDust > 0) u += Math.sin(clock * 9 + c.k) * 0.5;
+  let u = Math.max(-1, Math.min(1, -a * 3.4));
+  if (c.slowDust > 0 && !c.human) u += Math.sin(clock * 9 + c.k) * 0.4;
   return u;
 }
 function botUseItems(c, dt) {
@@ -504,25 +538,32 @@ function stepCamel(c, dt) {
   // السرعة القصوى
   let vmax = MAXV * (c.skill ?? 1);
   if (c.kind === "bot") { const lead = Math.max(...camels.filter((o) => o.kind !== "bot").map((o) => o.prog)) - c.prog; vmax *= 1 + Math.max(-0.12, Math.min(0.1, lead / 400)); }   // تقارب السباق
-  if (off) vmax *= 0.55;
+
   if (c.boost > 0) vmax *= 1.45;
-  if (c.slowDust > 0) vmax *= 0.8;
-  if (c.spin > 0) vmax = 4;
+  if (c.spin > 0) vmax *= 0.55;
+  if (c.stun > 0) vmax *= 0.6;
   if (phase !== "race" && phase !== "done") vmax = 0;
   const acc = c.v < vmax ? ACC * (c.boost > 0 ? 1.8 : 1) : -22;
   c.v = Math.max(0, Math.min(c.v + acc * dt, Math.max(vmax, c.v - 30 * dt)));
   if (c.finish) c.v *= 1 - dt * 0.6;
   // الانعطاف + الانزلاق (Mini-turbo)
-  const turn = (1.65 - Math.min(0.55, c.v / 80)) * (c.v > 1 ? 1 : c.v);
+  const turn = (c.human && !AUTO && !window.__bot ? 1.9 : 2.6) * (c.v > 1 ? 1 : c.v);
   if (c.spin <= 0) c.h -= c.steer * turn * dt * (c.air > 0 ? 0.3 : 1);
-  if (Math.abs(c.steer) > 0.75 && c.v > 15 && !off && c.spin <= 0) { c.driftT += dt; if (c.driftT > 0.9 && c.drift < 1) { c.drift = 1; if (c.human) SND.spark(); } }
+  if ((c.human ? Math.abs(c.inp) > 0.5 : Math.abs(c.steer) > 0.75) && c.v > 15 && c.spin <= 0) { c.driftT += dt; if (c.driftT > 0.9 && c.drift < 1) { c.drift = 1; if (c.human) SND.spark(); } }
   else { if (c.drift && c.driftT > 0.9) { c.boost = Math.max(c.boost, 0.9); if (c.human) { SND.boost(); say("💨 انزلاق + توربو!"); } } c.drift = 0; c.driftT = 0; }
   const slide = c.drift ? c.steer * 0.35 : 0;
+  if (c.push) { c.x += c.push.x * dt; c.z += c.push.z * dt; c.push.t -= dt; if (c.push.t <= 0) c.push = null; }
   c.x += Math.sin(c.h + slide) * c.v * dt; c.z += Math.cos(c.h + slide) * c.v * dt;
   // لا يبتعد كثيراً عن الطريق
   c.i = nearest(c.x, c.z, c.i);
-  const l2 = latOf(c.x, c.z, c.i), lim = W / 2 + 14;
-  if (Math.abs(l2) > lim) { const k = (Math.abs(l2) - lim) * Math.sign(l2); c.x -= NL[c.i].x * k; c.z -= NL[c.i].z * k; c.v *= 0.9; }
+  const l2 = latOf(c.x, c.z, c.i), lim = W / 2 - 1;
+  if (Math.abs(l2) > lim) {
+    const k = (Math.abs(l2) - lim) * Math.sign(l2); c.x -= NL[c.i].x * k; c.z -= NL[c.i].z * k;
+    // السياج يعيد الجمل إلى اتجاه الطريق (مع ميل قليل إلى الداخل) دون أن يبطئه
+    const th = Math.atan2(T[c.i].x, T[c.i].z) + Math.sign(l2) * 0.12;
+    let d = th - c.h; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    if (Math.abs(d) > 0.05) { c.h += d * 0.6; c.wob = 0.25; if (c.human && clock - (c.wallT || 0) > 0.5) { c.wallT = clock; tone(160, 90, 0.12, "triangle", 0.12); vib(30); } }
+  }
   // الارتفاع + القفز من الكثبان
   const gy = P[c.i].y;
   if (c.air > 0 || c.y > gy + 0.05) { c.vy -= 28 * dt; c.y += c.vy * dt; if (c.y <= gy) { c.y = gy; c.vy = 0; if (c.air > 0.25 && near(c)) tone(120, 60, 0.15, "triangle", 0.15); c.air = 0; } else c.air += dt; }
@@ -540,9 +581,72 @@ function stepCamel(c, dt) {
   c.prog = c.lap * N + c.i + (!c.started && c.i > N * 0.5 ? -N : 0);
   if (racing && c.lap >= LAPS) { c.finish = clock; finishOrder.push(c); netEv("fin", { k: c.k, t: clock }); if (c.human) onFinish(); }
   // المؤقتات
-  for (const k of ["boost", "spin", "shield", "slowDust"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+  for (const k of ["boost", "spin", "shield", "slowDust", "stun", "meleeCd"]) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt);
+  if ((c.kind === "bot" || (c.human && window.__bot)) && phase === "race") botMelee(c, dt);
   if (c.spin > 0) c.spinA += dt * 13; else c.spinA = 0;
   botUseItems(c, dt);
+}
+// ================== الضرب عن قرب 💥 ==================
+const MELEE = {
+  shove: { e: "💥", label: "دفشة" },
+  kick: { e: "🦵", label: "رفسة" },
+  bite: { e: "😬", label: "عضّة" },
+};
+function meleeTarget(c) {
+  const f = { x: Math.sin(c.h), z: Math.cos(c.h) }, r = { x: -f.z, z: f.x };
+  let best = null;
+  for (const o of camels) {
+    if (o === c || o.kind === "ghost" || o.finish || o.spin > 0) continue;
+    const dx = o.x - c.x, dz = o.z - c.z, lg = dx * f.x + dz * f.z, sd = dx * r.x + dz * r.z, d = Math.hypot(dx, dz);
+    let kind = null;
+    if (Math.abs(lg) < 3.3 && Math.abs(sd) < 4.8) kind = "shove";
+    else if (lg < -1.2 && lg > -7.5 && Math.abs(sd) < 3.2) kind = "kick";
+    else if (lg > 1.2 && lg < 6.5 && Math.abs(sd) < 3.2) kind = "bite";
+    if (kind && (!best || d < best.d)) best = { o, kind, d, sd };
+  }
+  return best;
+}
+function melee(c) {
+  if (!c.local || (c.meleeCd || 0) > 0 || phase !== "race" || c.finish) return;
+  const t = meleeTarget(c); if (!t) return;
+  c.meleeCd = 3; c.atk = { kind: t.kind, t: clock };
+  if (near(c)) ({ shove: () => tone(220, 110, 0.2, "square", 0.15), kick: () => tone(180, 600, 0.25, "triangle", 0.15), bite: () => { noise(0.12, 0.3, 2000); tone(900, 400, 0.1, "square", 0.08); } })[t.kind]();
+  if (c.human) say(pick({ shove: ["💥 دفشة!", "💥 خذي هذي!", "🐪💥 بالسنام!"], kick: ["🦵 رفسة الجمل!", "🦵 طيري!"], bite: ["😬 عضّة في الذيل!", "😬 هام!"] }[t.kind]), true);
+  if (t.o.local) applyMelee(c, t.o, t.kind);
+  else netEv("ml", { o: c.k, t: t.o.k, kind: t.kind });
+}
+function applyMelee(a, c, kind) {
+  if (c.finish || Math.hypot(a.x - c.x, a.z - c.z) > 10) return;          // بعيد جداً (تأخر الإنترنت)
+  pop(c, MELEE[kind].e);
+  if (c.shield > 0) { c.shield = 0; if (c.human) say("⛺ المظلة حمتك!"); return; }
+  if (kind === "shove") {                                                     // دفعة إلى الجانب
+    const f = { x: Math.sin(a.h), z: Math.cos(a.h) }, r = { x: -f.z, z: f.x };
+    const sd = (c.x - a.x) * r.x + (c.z - a.z) * r.z, s = sd >= 0 ? 1 : -1;
+    c.push = { x: r.x * s * 9, z: r.z * s * 9, t: 0.35 }; c.stun = 1.1; c.wob = 0.8;
+  } else if (kind === "kick") { c.spin = 1.0; c.vy = 7; c.air = 0.01; c.y += 0.1; }
+  else { c.stun = 1.2; c.vy = 5; c.air = 0.01; c.y += 0.1; }
+  if (near(c)) setTimeout(SND.blaa, 120);
+  if (c.human) { say(pick({ shove: [`💥 ${a.name} دفشك!`, "💥 يا ساتر! دفشة"], kick: [`🦵 ${a.name} رفسك! 😵`, "🦵 طيراااان 😂"], bite: [`😬 ${a.name} عضّك! آي!`, "😬 آآآي الذيل!"] }[kind]), true); vib(120); shake = 0.3; }
+  else if (a.human) say(pick({ shove: [`💥 دفشت ${c.name}! 😂`], kick: [`🦵 ${c.name} طار! 🤣`], bite: [`😬 ${c.name}: آآآي! 🤣`] }[kind]), true);
+}
+function pop(c, e) {
+  const s = emojiSprite(e, 2.6); s.position.set(c.x, c.y + 6, c.z);
+  const t0 = performance.now();
+  const up = () => { const k = (performance.now() - t0) / 900; if (k >= 1) return scene.remove(s); s.position.y = c.y + 6 + k * 2; s.material.opacity = 1 - k; requestAnimationFrame(up); };
+  up();
+}
+function botMelee(c, dt) {
+  if ((c.meleeCd || 0) > 0 || c.spin > 0) return;
+  if (Math.random() < dt * 0.9 && meleeTarget(c)) melee(c);
+}
+let lastTaunt = 0;
+function updMeleeBtn() {
+  const t = me && phase === "race" && !me.finish && (me.meleeCd || 0) <= 0 ? meleeTarget(me) : null, el = $("#melee");
+  el.classList.toggle("on", !!t);
+  if (t) {
+    el.innerHTML = `${MELEE[t.kind].e}<small>${MELEE[t.kind].label}</small>`;
+    if (t.o.kind === "remote" && clock - lastTaunt > 7) { lastTaunt = clock; say(pick(["😏 وين رايحة؟", "🐪 جملي أسرع من جملك!", "😂 تعالي تعالي…", "👀 شوفي مين جنبك!"])); }
+  }
 }
 function collide() {
   for (let a = 0; a < camels.length; a++) for (let b = a + 1; b < camels.length; b++) {
@@ -608,12 +712,20 @@ function animCamel(c, dt) {
     l.hip.rotation.x = a; l.knee.rotation.x = air ? 1.2 : Math.max(0, -Math.sin(ph + legA[i] + 0.8)) * 1.1 * run;
   });
   m.neck.rotation.x = Math.sin(ph * 2) * 0.12 * run - (c.boost > 0 ? 0.25 : 0);
+  // حركات الضرب
+  if (c.atk && clock - c.atk.t < 0.45) {
+    const k = Math.sin(((clock - c.atk.t) / 0.45) * Math.PI);
+    if (c.atk.kind === "kick") { m.legs[2].hip.rotation.x = -1.6 * k; m.legs[3].hip.rotation.x = -1.6 * k; m.body.rotation.x = 0.35 * k; }
+    else if (c.atk.kind === "bite") m.neck.rotation.x = 0.9 * k;
+    else m.body.rotation.z += 0.45 * k;
+  } else m.body.rotation.x = 0;
+  if (c.stun > 0) m.head.rotation.z = Math.sin(clock * 18) * 0.35;
   m.head.rotation.z = c.spin > 0 ? Math.sin(clock * 20) * 0.4 : 0;
   m.tongue.visible = c.boost > 0 || c.v > 24 || c.spin > 0;
   m.tail.rotation.z = Math.sin(clock * 8 + c.k) * 0.5;
   m.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * (0.6 + Math.sin(clock * 14 * Math.max(0.3, run) + i * 3) * 0.6 * Math.max(0.3, run)); a.rotation.x = -0.5; });
   m.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * 0.33 + (c.spin > 0 ? Math.cos(clock * 25 + i) * 0.08 : 0); e.position.y = 0.26 + (c.spin > 0 ? Math.sin(clock * 25 + i) * 0.08 : 0); });
-  m.stars.visible = c.spin > 0 || c.slowDust > 0; m.stars.rotation.y += dt * 6;
+  m.stars.visible = c.spin > 0 || c.slowDust > 0 || c.stun > 0; m.stars.rotation.y += dt * 6;
   m.bub.visible = c.shield > 0; if (c.shield > 0) m.bub.material.opacity = 0.18 + Math.sin(clock * 6) * 0.07;
   m.sp.visible = c.drift > 0 || (c.driftT > 0.4); m.spm.color.set(c.drift ? 0xff9100 : 0x40c4ff);
   m.sh.position.y = (P[c.i].y - c.y) + 0.08;
@@ -676,7 +788,7 @@ function frame(t) {
     if (phase === "done") netTick();
   }
   if (me) { for (const c of camels) animCamel(c, dt); updCam(dt); }
-  if (me && t - lastHud > 120 && phase !== "menu" && phase !== "lobby") { lastHud = t; hud(); }
+  if (me && t - lastHud > 120 && phase !== "menu" && phase !== "lobby") { lastHud = t; hud(); updMeleeBtn(); }
   if (!me) { const a = performance.now() / 9000; cam.position.set(Math.cos(a) * 190, 60, 70 + Math.sin(a) * 190); cam.lookAt(0, 0, 70); }
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
@@ -693,7 +805,7 @@ async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); i
 function goBack() { try { sessionStorage.setItem("ht_back", "games"); } catch {} location.href = "./"; }
 // حالة جمل مضغوطة: [k, x, z, h, y, v, prog, lap, flags, finish]
 const packC = (c) => [c.k, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.h * 1000) / 1000, Math.round(c.y * 100) / 100, Math.round(c.v * 10) / 10, Math.round(c.prog), c.lap,
-  (c.spin > 0 ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.shield > 0 ? 4 : 0) | (c.drift ? 8 : 0) | (c.air > 0 ? 16 : 0) | (c.slowDust > 0 ? 32 : 0), c.finish];
+  (c.spin > 0 ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.shield > 0 ? 4 : 0) | (c.drift ? 8 : 0) | (c.air > 0 ? 16 : 0) | (c.slowDust > 0 ? 32 : 0) | (c.stun > 0 ? 64 : 0), c.finish];
 function netEv(type, p) {
   if (!isLive()) return;
   const e = { id: `${MYID}:${evLog.length}`, type, p };
@@ -738,6 +850,7 @@ function onEv(e) {
     for (const arr of [shots, traps]) { const i = arr.findIndex((o) => o.sid === p.sid); if (i >= 0) { scene.remove(arr[i].s); arr.splice(i, 1); } }
   } else if (e.type === "ws") stormFrom(p.o, p.p);
   else if (e.type === "bx") { const b = boxes[p.b]; if (b) { b.off = 3; b.m.visible = false; } }
+  else if (e.type === "ml") { const t = camels[p.t], a = camels[p.o]; if (t?.local && a) applyMelee(a, t, p.kind); else if (a) a.atk = { kind: p.kind, t: clock }; }
   else if (e.type === "fin") { const c = camels[p.k]; if (c && !c.finish) { c.finish = p.t; if (!finishOrder.includes(c)) finishOrder.push(c); } }
 }
 // الجمل البعيد: نعرضه متأخراً 100ms مع الاستيفاء، ونتوقّع موقعه إذا تأخرت الرسائل
@@ -759,7 +872,7 @@ function netStep(c, dt) {
   c.x += (x - c.x) * Math.min(1, dt * 18); c.z += (z - c.z) * Math.min(1, dt * 18); c.y = y;
   let dh = h - c.h; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2; c.h += dh * Math.min(1, dt * 18);
   c.v = L.v; c.prog = L.prog; c.lap = L.lap; c.i = nearest(c.x, c.z, c.i);
-  c.spin = L.f & 1 ? Math.max(c.spin, 0.2) : 0; c.boost = L.f & 2 ? 0.2 : 0; c.shield = L.f & 4 ? 0.2 : 0; c.drift = L.f & 8 ? 1 : 0; c.air = L.f & 16 ? 0.1 : 0; c.slowDust = L.f & 32 ? 0.2 : 0;
+  c.spin = L.f & 1 ? Math.max(c.spin, 0.2) : 0; c.boost = L.f & 2 ? 0.2 : 0; c.shield = L.f & 4 ? 0.2 : 0; c.drift = L.f & 8 ? 1 : 0; c.air = L.f & 16 ? 0.1 : 0; c.slowDust = L.f & 32 ? 0.2 : 0; c.stun = L.f & 64 ? 0.2 : 0;
   if (c.spin > 0) c.spinA += dt * 13; else c.spinA = 0;
   if (L.fin && !c.finish) { c.finish = L.fin; if (!finishOrder.includes(c)) finishOrder.push(c); }
 }
@@ -803,11 +916,12 @@ async function syncStart() {
 // ================== الواجهات ==================
 function dlg(html, bind) { const ov = document.createElement("div"); ov.className = "ov"; ov.innerHTML = `<div class="box">${html}</div>`; $("#ovs").innerHTML = ""; $("#ovs").appendChild(ov); bind?.(ov); return ov; }
 const close = () => ($("#ovs").innerHTML = "");
-const HELP = `<div class="help">◀ ▶ <b>المس يسار أو يمين الشاشة</b> للتوجيه (أو أمِل الهاتف).<br>
+const HELP = `<div class="help">◀ ▶ الجمل <b>يجري دائماً بأقصى سرعة</b>. المس يسار أو يمين الشاشة لتأخذ المنعطفات (أو أمِل الهاتف). السياج يمنعك من الخروج.<br>
   🎁 مُرّ فوق <b>الصناديق</b> ثم اضغط الزر في الأسفل:<br>
   🌴 تمر = سرعة · 🍉 بطيخة ترميها أمامك · 💦 بصقة تلاحق من أمامك<br>
   💩 روث تتركه خلفك · 🌪️ عاصفة على كل من أمامك · ⛺ مظلة تحميك<br>
-  💨 في المنعطف وجّه بقوة حتى تظهر <b>الشرارات البرتقالية</b> ثم اترك = توربو!</div>`;
+  💨 في المنعطف وجّه بقوة حتى تظهر <b>الشرارات البرتقالية</b>، ثم اترك = توربو!<br>
+  💥 عندما يقترب منك جمل يظهر <b>الزر الأحمر</b>: دفشة إذا كان بجانبك، رفسة إذا كان خلفك، عضّة إذا كان أمامك!</div>`;
 const tiltRow = () => `<label class="tog"><span>📱 التوجيه بإمالة الهاتف</span><input type="checkbox" id="tl" ${tilt ? "checked" : ""}></label>`;
 const bindTilt = (ov) => { const t = ov.querySelector("#tl"); if (t) t.onchange = async (e) => { tilt = e.target.checked && (await askTilt()); e.target.checked = tilt; try { localStorage.setItem("ck_tilt", tilt ? "1" : "0"); } catch {} }; };
 function errBox(msg) { dlg(`<h2>😕</h2><p>${msg}</p><button class="btn" id="bk">← H❤️‍🔥T</button>`, (ov) => (ov.querySelector("#bk").onclick = goBack)); }
@@ -965,7 +1079,7 @@ $("#bMenu").onclick = () => {
 bindControls();
 $("#load").remove();
 requestAnimationFrame(frame);
-window.GAME = { get camels() { return camels; }, get me() { return me; }, get phase() { return phase; }, get clock() { return clock; }, useItem, P, N, get chOk() { return chOk; }, get G() { return G; }, get ev() { return [evLog.length, seenEv.size]; }, get lastRx() { return lastRx; } };
+window.GAME = { get camels() { return camels; }, get me() { return me; }, get phase() { return phase; }, get clock() { return clock; }, useItem, melee, meleeTarget, P, N, get chOk() { return chOk; }, get G() { return G; }, get ev() { return [evLog.length, seenEv.size]; }, get lastRx() { return lastRx; } };
 (async () => {
   if (MODE === "practice") return practice();
   try {
